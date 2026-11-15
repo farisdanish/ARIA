@@ -1,9 +1,11 @@
 import os
+
 import pytest
+
 from website.app import create_app
 from website.models.base import db
-from website.models.user import Admin, Student, Staff
 from website.models.room import RoomList
+from website.models.user import Admin, Staff, Student
 from website.services.auth_service import AuthService
 
 # Skip background threads (Redis scheduler/subscriber) during testing

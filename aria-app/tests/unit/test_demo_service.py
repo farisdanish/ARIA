@@ -1,11 +1,9 @@
 """Unit tests for demo_service and DemoVisitLog."""
 from website.models.base import db
 from website.models.demo_visit import DemoVisitLog
-from website.models.guest import GuestUser
 from website.services.demo_service import (
     create_demo_session,
     log_demo_activity,
-    cleanup_demo_guest,
 )
 
 

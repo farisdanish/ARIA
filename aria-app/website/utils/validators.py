@@ -1,7 +1,6 @@
 """Validation utilities."""
-from typing import Tuple, Optional
-import re
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +20,7 @@ def validate_phone(phone: str) -> bool:
 
 
 def validate_student_registration(stud_id: str, stud_name: str, stud_email: str,
-                                 stud_contact: str, password1: str, password2: str) -> Tuple[bool, Optional[str]]:
+                                 stud_contact: str, password1: str, password2: str) -> tuple[bool, str | None]:
     """
     Validate student registration data.
     
@@ -50,7 +49,7 @@ def validate_student_registration(stud_id: str, stud_name: str, stud_email: str,
 
 
 def validate_staff_registration(staff_id: str, staff_name: str, staff_email: str,
-                                staff_contact: str, password1: str, password2: str) -> Tuple[bool, Optional[str]]:
+                                staff_contact: str, password1: str, password2: str) -> tuple[bool, str | None]:
     """
     Validate staff registration data.
     

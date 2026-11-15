@@ -1,5 +1,6 @@
 """Room-related models."""
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum
+from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, String, Text
+
 from .base import db
 
 

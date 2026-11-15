@@ -6,9 +6,8 @@ Tests cover:
 - authenticate_user: correct / wrong password, Pending / Rejected status blocking
 - create_student / create_staff: status defaults and password storage
 """
-from website.models.user import Student, Staff, Admin
+from website.models.user import Admin, Staff, Student
 from website.services.auth_service import AuthService
-
 
 # ---------------------------------------------------------------------------
 # Password hashing

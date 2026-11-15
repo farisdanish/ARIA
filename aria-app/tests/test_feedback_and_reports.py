@@ -1,9 +1,10 @@
-from datetime import datetime, timedelta, date
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
+
 from website.models.base import db
-from website.models.room import RoomList, RoomBooking, EventBooking
 from website.models.feedback import Feedback
 from website.models.report import Report
+from website.models.room import RoomBooking, RoomList
 from website.services.scheduler import BookingScheduler
 
 

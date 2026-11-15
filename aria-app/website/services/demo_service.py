@@ -6,7 +6,6 @@ import json
 import logging
 import secrets
 from datetime import datetime, timedelta
-from typing import Optional
 
 import numpy as np
 from flask import current_app
@@ -31,7 +30,7 @@ def log_demo_activity(
     guest_id: str,
     action: str,
     message: str,
-    ip_address: Optional[str] = None,
+    ip_address: str | None = None,
 ) -> DemoVisitLog:
     """Record an audit log for demo activity and output to application log."""
     log_entry = DemoVisitLog(
@@ -68,7 +67,7 @@ def sign_demo_cookie(token: str) -> str:
     return _serializer(current_app.secret_key).dumps(token)
 
 
-def unsign_demo_cookie(value: str) -> Optional[str]:
+def unsign_demo_cookie(value: str) -> str | None:
     """Return the raw demo token from a signed cookie, or None if invalid."""
     if not value:
         return None
@@ -78,7 +77,7 @@ def unsign_demo_cookie(value: str) -> Optional[str]:
         return None
 
 
-def _embedding_list(record: Optional[RegisteredFace]) -> list[list[float]]:
+def _embedding_list(record: RegisteredFace | None) -> list[list[float]]:
     if record is None or not record.EmbeddingsJSON:
         return []
     try:
@@ -140,7 +139,7 @@ def cosine_similarity_np(a, b):
     return float(np.dot(a_vec, b_vec) / denom)
 
 
-def create_demo_session(app, ip_address: Optional[str] = None) -> tuple[GuestUser, str]:
+def create_demo_session(app, ip_address: str | None = None) -> tuple[GuestUser, str]:
     """
     Create a guest demo session and return the DB row plus raw token.
 
@@ -216,7 +215,7 @@ def load_guest_from_signed_cookie(cookie_value: str, *, include_expired: bool = 
     return guest
 
 
-def add_demo_frame(guest: GuestUser, image_bytes: bytes, ip_address: Optional[str] = None) -> dict:
+def add_demo_frame(guest: GuestUser, image_bytes: bytes, ip_address: str | None = None) -> dict:
     """
     Extract one embedding for a guest demo session and persist it in JSON form.
     """
@@ -240,7 +239,7 @@ def add_demo_frame(guest: GuestUser, image_bytes: bytes, ip_address: Optional[st
     return {'sample_count': len(embeddings), 'required': required}
 
 
-def complete_demo_enrollment(guest: GuestUser, ip_address: Optional[str] = None) -> None:
+def complete_demo_enrollment(guest: GuestUser, ip_address: str | None = None) -> None:
     """
     Mark a guest as ready once the required embeddings are present.
     """
@@ -260,7 +259,7 @@ def complete_demo_enrollment(guest: GuestUser, ip_address: Optional[str] = None)
     )
 
 
-def recognize_demo_guest(guest: GuestUser, image_bytes: bytes, ip_address: Optional[str] = None) -> dict:
+def recognize_demo_guest(guest: GuestUser, image_bytes: bytes, ip_address: str | None = None) -> dict:
     """
     Run guest-only embedding similarity without touching the shared SGD model.
     """
@@ -306,7 +305,7 @@ def recognize_demo_guest(guest: GuestUser, image_bytes: bytes, ip_address: Optio
     }
 
 
-def cleanup_demo_guest(guest: GuestUser, ip_address: Optional[str] = None) -> None:
+def cleanup_demo_guest(guest: GuestUser, ip_address: str | None = None) -> None:
     """
     Delete one guest demo session and any guest-only embedding row.
     """

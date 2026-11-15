@@ -1,11 +1,13 @@
 """Booking service."""
-from datetime import datetime, timedelta
-from typing import List, Optional
-from sqlalchemy import and_, desc, text
-from ..models.room import RoomBooking, EventBooking
-from ..models.base import db
 import logging
+from datetime import datetime
+
+from sqlalchemy import and_, desc, text
+
 from config import BOOKING_ACTIVE_STATUSES
+
+from ..models.base import db
+from ..models.room import EventBooking, RoomBooking
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +112,7 @@ class BookingService:
     @staticmethod
     def create_room_booking(room_id: int, stud_id: str = None, staff_id: str = None,
                            start: datetime = None, end: datetime = None,
-                           purpose: str = None, checkin_method: str = 'QR') -> Optional[RoomBooking]:
+                           purpose: str = None, checkin_method: str = 'QR') -> RoomBooking | None:
         """Create a room booking."""
         # Validate duration
         is_valid, error_msg = BookingService.validate_booking_duration(start, end)
@@ -148,7 +150,7 @@ class BookingService:
     def create_event_booking(room_id: int, stud_id: str = None, staff_id: str = None,
                             start: datetime = None, end: datetime = None,
                             purpose: str = None, add_detail: str = None,
-                            checkin_method: str = 'QR') -> Optional[EventBooking]:
+                            checkin_method: str = 'QR') -> EventBooking | None:
         """Create an event booking."""
         if end <= start:
             logger.warning("Invalid booking time")
@@ -182,7 +184,7 @@ class BookingService:
             return None
     
     @staticmethod
-    def get_user_room_bookings(user_id: str, is_student: bool = True) -> List[RoomBooking]:
+    def get_user_room_bookings(user_id: str, is_student: bool = True) -> list[RoomBooking]:
         """Get room bookings for a user."""
         if is_student:
             return db.session.query(RoomBooking).filter_by(StudID=user_id).order_by(desc(RoomBooking.Start)).all()
@@ -190,7 +192,7 @@ class BookingService:
             return db.session.query(RoomBooking).filter_by(StaffID=user_id).order_by(desc(RoomBooking.Start)).all()
     
     @staticmethod
-    def get_user_event_bookings(user_id: str, is_student: bool = True) -> List[EventBooking]:
+    def get_user_event_bookings(user_id: str, is_student: bool = True) -> list[EventBooking]:
         """Get event bookings for a user."""
         if is_student:
             return db.session.query(EventBooking).filter_by(StudID=user_id).order_by(desc(EventBooking.Start)).all()
@@ -198,12 +200,12 @@ class BookingService:
             return db.session.query(EventBooking).filter_by(StaffID=user_id).order_by(desc(EventBooking.Start)).all()
     
     @staticmethod
-    def get_all_room_bookings() -> List[RoomBooking]:
+    def get_all_room_bookings() -> list[RoomBooking]:
         """Get all room bookings."""
         return db.session.query(RoomBooking).order_by(desc(RoomBooking.Start)).all()
     
     @staticmethod
-    def get_all_event_bookings() -> List[EventBooking]:
+    def get_all_event_bookings() -> list[EventBooking]:
         """Get all event bookings."""
         return db.session.query(EventBooking).order_by(desc(EventBooking.Start)).all()
     

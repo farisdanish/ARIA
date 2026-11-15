@@ -1,6 +1,7 @@
 """User models: Student, Staff, Admin."""
 from flask_login import UserMixin
-from sqlalchemy import Column, String, Enum
+from sqlalchemy import Column, Enum, String
+
 from .base import db
 
 

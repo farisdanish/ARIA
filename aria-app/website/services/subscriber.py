@@ -1,13 +1,14 @@
 """Redis subscriber for the Flask application."""
-import time
-import threading
-import logging
 import json
-from .redis_service import RedisService
-from ..models.room import RoomBooking, EventBooking
+import logging
+import threading
+import time
+from datetime import datetime
+
 from ..models.access import RoomAccessLog
 from ..models.base import db
-from datetime import datetime
+from ..models.room import EventBooking, RoomBooking
+from .redis_service import RedisService
 
 logger = logging.getLogger(__name__)
 

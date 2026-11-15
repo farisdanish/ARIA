@@ -1,10 +1,10 @@
 """Route blueprints."""
-from .demo import demo_bp
-from .home import home
-from .auth import auth
-from .face import facenet
 from .announcements import announcements
-from .rooms import rooms
+from .auth import auth
 from .bookings import bookings
+from .demo import demo_bp
+from .face import facenet
+from .home import home
+from .rooms import rooms
 
 __all__ = ['demo_bp', 'home', 'auth', 'facenet', 'announcements', 'rooms', 'bookings']

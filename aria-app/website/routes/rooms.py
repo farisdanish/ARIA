@@ -1,13 +1,12 @@
 """Room management routes."""
-from flask import Blueprint, request, flash, redirect, url_for, render_template
-from flask_login import login_required, current_user
-from ..services.room_service import RoomService
-from ..schemas.room_schema import RoomCreateSchema, RoomUpdateSchema
-from ..utils.validation import validate_form_data
-from ..utils.file_utils import save_uploaded_file, delete_file
-from ..utils.ui import render_ui_template
-from ..models.base import db
 import logging
+
+from flask import Blueprint, flash, redirect, request, url_for
+from flask_login import current_user, login_required
+
+from ..services.room_service import RoomService
+from ..utils.file_utils import delete_file, save_uploaded_file
+from ..utils.ui import render_ui_template
 
 logger = logging.getLogger(__name__)
 

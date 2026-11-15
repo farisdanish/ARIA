@@ -2,16 +2,15 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from ..models.room import EventBooking, RoomBooking
 from .redis_service import RedisService
-from ..models.room import RoomBooking, EventBooking
 
 logger = logging.getLogger(__name__)
 
-_scheduler: Optional[BackgroundScheduler] = None
+_scheduler: BackgroundScheduler | None = None
 
 
 class BookingScheduler:

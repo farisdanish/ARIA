@@ -1,12 +1,13 @@
 """Validation utilities using Marshmallow."""
-from marshmallow import ValidationError
-from typing import Dict, Any, Tuple, Optional
 import logging
+from typing import Any
+
+from marshmallow import ValidationError
 
 logger = logging.getLogger(__name__)
 
 
-def validate_request(schema_class, data: Dict[str, Any], partial: bool = False) -> Tuple[bool, Optional[Dict], Optional[str]]:
+def validate_request(schema_class, data: dict[str, Any], partial: bool = False) -> tuple[bool, dict | None, str | None]:
     """
     Validate request data using a Marshmallow schema.
     
@@ -32,7 +33,7 @@ def validate_request(schema_class, data: Dict[str, Any], partial: bool = False) 
         return False, None, f"Validation error: {str(e)}"
 
 
-def validate_form_data(schema_class, form_data: Dict[str, Any]) -> Tuple[bool, Optional[Dict], Optional[str]]:
+def validate_form_data(schema_class, form_data: dict[str, Any]) -> tuple[bool, dict | None, str | None]:
     """
     Validate form data (from Flask request.form).
     

@@ -3,15 +3,15 @@
 ARIA Edge Device Client - Main Entry Point
 Raspberry Pi application for room access control.
 """
+import logging
 import sys
 import time
-import logging
-import cv2
-from pathlib import Path
 from datetime import datetime
 
-from .config import ClientConfig
+import cv2
+
 from .api_client import APIClient
+from .config import ClientConfig
 from .face_recognition import FaceRecognizer
 from .hardware import DoorController
 from .room_monitor import RoomMonitor
@@ -111,7 +111,10 @@ def detect_and_verify_face(face_recognizer: FaceRecognizer, door_controller: Doo
                 
                 if identity == expected_identity and confidence >= ClientConfig.FACE_CONFIDENCE_THRESHOLD:
                     detection_count += 1
-                    logger.info(f"Face verified: {identity} (confidence: {confidence:.2%}, count: {detection_count}/{required_detections})")
+                    logger.info(
+                        f"Face verified: {identity} "
+                        f"(confidence: {confidence:.2%}, count: {detection_count}/{required_detections})"
+                    )
                     
                     # Draw green rectangle
                     cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)

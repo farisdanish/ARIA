@@ -1,18 +1,21 @@
 """
 Flask application factory and initialization.
 """
-import os
 import logging
+import os
+
 from flask import Flask
-from flask_mail import Mail
 from flask_executor import Executor
-from flask_wtf.csrf import CSRFProtect
+from flask_mail import Mail
 from flask_migrate import Migrate
+from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
+
 from config import assert_production_ready, config
-from .models.base import db
-from .models import Student, Staff, Admin
+
 from .extensions import limiter
+from .models import Admin, Staff, Student
+from .models.base import db
 
 # Initialize extensions
 mail = Mail()
@@ -74,7 +77,7 @@ def create_app(config_name: str = None) -> Flask:
         logger.info('Database tables ensured via db.create_all()')
 
     # Register blueprints
-    from .routes import demo_bp, home, auth, facenet, announcements, rooms, bookings
+    from .routes import announcements, auth, bookings, demo_bp, facenet, home, rooms
     from .routes.api import apiroute
 
     app.register_blueprint(demo_bp)
@@ -137,7 +140,8 @@ def create_app(config_name: str = None) -> Flask:
         )
         response.headers['Content-Security-Policy'] = (
             f"default-src 'self'; "
-            f"connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com; "
+            f"connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com "
+            f"https://fonts.googleapis.com https://fonts.gstatic.com; "
             f"img-src 'self' data:; "
             f"font-src 'self' data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.gstatic.com; "
             f"script-src 'self' 'unsafe-inline' 'unsafe-eval' {_csp_hosts}; "

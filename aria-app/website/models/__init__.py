@@ -1,13 +1,13 @@
 """Database models for ARIA application."""
-from .user import Student, Staff, Admin
-from .announcement import Announcement
-from .room import RoomList, RoomBooking, EventBooking
-from .face import RegisteredFace
-from .guest import GuestUser
 from .access import RoomAccessLog
-from .feedback import Feedback
-from .report import Report
+from .announcement import Announcement
 from .demo_visit import DemoVisitLog
+from .face import RegisteredFace
+from .feedback import Feedback
+from .guest import GuestUser
+from .report import Report
+from .room import EventBooking, RoomBooking, RoomList
+from .user import Admin, Staff, Student
 
 __all__ = [
     'Student',

@@ -3,7 +3,6 @@ Room booking monitor and access control logic.
 """
 import logging
 from datetime import datetime
-from typing import Optional, Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +20,9 @@ class RoomMonitor:
         """
         self.api_client = api_client
         self.room_id = room_id
-        self.current_booking: Optional[Dict] = None
+        self.current_booking: dict | None = None
     
-    def get_current_booking(self, bookings: List[Dict]) -> Optional[Dict]:
+    def get_current_booking(self, bookings: list[dict]) -> dict | None:
         """
         Get current active booking for the room.
         
@@ -50,7 +49,7 @@ class RoomMonitor:
         
         return None
     
-    def get_expected_user(self, booking: Dict) -> Optional[str]:
+    def get_expected_user(self, booking: dict) -> str | None:
         """
         Get expected user ID from booking.
         
@@ -61,7 +60,7 @@ class RoomMonitor:
         staff_id = booking.get('StaffID')
         return stud_id or staff_id
     
-    def refresh_data(self) -> Dict:
+    def refresh_data(self) -> dict:
         """
         Refresh data from API.
         

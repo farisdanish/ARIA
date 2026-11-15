@@ -1,0 +1,28 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [
+    ".venv",
+    "venv",
+    "archive",
+    "migrations",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "T20", "S", "TID251", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+"seed.py" = ["T201"]
+"client/**/*.py" = ["T201"]
+"tests/**/*.py" = ["S101", "S105", "S106", "S107"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"face_training".msg = "Keep offline FaceNet/SVM training scripts in RaspPiScript/training/; never import training code inside aria-app/website/."
+"RaspPiScript.training.face_training".msg = "Keep offline FaceNet/SVM training scripts in RaspPiScript/training/; never import training code inside aria-app/website/."
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "e2e: End-to-end Playwright browser smoke tests.",
+]

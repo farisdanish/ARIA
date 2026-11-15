@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-from flask import current_app, render_template
 
+from flask import current_app, render_template
 
 VALID_PHASES = {"public", "dashboards", "admin", "all"}
 

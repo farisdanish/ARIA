@@ -1,16 +1,18 @@
 """Playwright E2E configuration and fixtures."""
 import os
+import socket
 import tempfile
 import threading
 import time
-import socket
+
 import pytest
 from flask import Flask
 from werkzeug.serving import make_server
+
 from website.app import create_app
 from website.models.base import db
-from website.models.user import Student, Staff, Admin
 from website.models.room import RoomList
+from website.models.user import Admin, Staff, Student
 
 
 def get_free_port() -> int:

@@ -4,19 +4,18 @@ This module is retained for backwards compatibility only.
 Do not add new UI work here; use routes/home.py and feature-flagged
 ARIA template rendering via website.utils.ui.
 """
-from flask import Blueprint, render_template, request, flash, redirect, url_for, jsonify
-from flask_login import login_required, current_user
-from sqlalchemy import desc
+import logging
 from datetime import datetime
-from ..models.user import Student, Staff, Admin
-from ..models.announcement import Announcement
-from ..models.room import RoomList, RoomBooking, EventBooking
-from ..models.face import RegisteredFace
+
+from flask import Blueprint, flash, redirect, render_template, url_for
+from flask_login import current_user, login_required
+
 from ..models.base import db
+from ..models.face import RegisteredFace
+from ..models.room import EventBooking, RoomBooking
+from ..models.user import Staff, Student
 from ..services.announcement_service import AnnouncementService
 from ..services.room_service import RoomService
-from ..services.booking_service import BookingService
-import logging
 
 logger = logging.getLogger(__name__)
 
