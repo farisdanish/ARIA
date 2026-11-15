@@ -3,11 +3,11 @@
 Note: Offline ML model training scripts (e.g. face_training.py) belong in
 RaspPiScript/training/ and must never be imported in application services.
 """
-from .auth_service import AuthService
 from .announcement_service import AnnouncementService
-from .room_service import RoomService
+from .auth_service import AuthService
 from .booking_service import BookingService
 from .mail_service import MailService
+from .room_service import RoomService
 
 __all__ = [
     'AuthService',

@@ -12,12 +12,12 @@ Tests cover:
 - recognize_face: returns (None, 0.0) when model missing; thresholding logic
 - save_face_image: correct path structure; returns None on write failure
 """
-import numpy as np
-import pytest
 from unittest.mock import MagicMock, patch
 
-from website.services.face_service import FaceService
+import numpy as np
+import pytest
 
+from website.services.face_service import FaceService
 
 # ---------------------------------------------------------------------------
 # Fixtures

@@ -13,14 +13,14 @@ Coverage:
                           no-face path, match-above-threshold, below-threshold
 """
 import base64
-import numpy as np
-import pytest
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
+import numpy as np
+import pytest
+
 from website.models.base import db
 from website.models.room import RoomBooking
-
 
 # ---------------------------------------------------------------------------
 # /api/roomlist

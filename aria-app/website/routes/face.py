@@ -1,20 +1,34 @@
 """Face recognition routes."""
-from flask import Blueprint, Response, request, flash, redirect, url_for, current_app, session, jsonify, render_template, send_from_directory, abort
-from flask_login import login_required, current_user
-from ..extensions import limiter
-from ..services.face_service import FaceService
-from ..models.user import Student, Staff
-from ..models.face import RegisteredFace
-from ..models.base import db
-from ..app import executor
-from ..utils.file_utils import allowed_file
-from ..utils.upload_validation import parse_data_url_image, validate_image_upload
-from ..utils.ui import render_ui_template
-import cv2
 import logging
 import time
-import numpy as np
 from pathlib import Path
+
+import cv2
+import numpy as np
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
+from flask_login import current_user, login_required
+
+from ..app import executor
+from ..extensions import limiter
+from ..models.base import db
+from ..models.face import RegisteredFace
+from ..models.user import Staff, Student
+from ..services.face_service import FaceService
+from ..utils.file_utils import allowed_file
+from ..utils.ui import render_ui_template
+from ..utils.upload_validation import parse_data_url_image, validate_image_upload
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +228,12 @@ def process_scanner_frame():
                     'redirect': url_for('home.student' if student else 'home.staff')
                 })
             
-            return jsonify({'status': 'processing', 'message': f'Capturing... {count}/{train_limit}', 'count': count, 'limit': train_limit})
+            return jsonify({
+                'status': 'processing',
+                'message': f'Capturing... {count}/{train_limit}',
+                'count': count,
+                'limit': train_limit,
+            })
         
         return jsonify({'status': 'searching', 'message': 'No face found', 'count': count, 'limit': train_limit})
         

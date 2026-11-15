@@ -1,6 +1,8 @@
 """Announcement model."""
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
 from datetime import datetime
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+
 from .base import db
 
 

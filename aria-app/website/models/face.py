@@ -1,5 +1,6 @@
 """Face recognition models."""
-from sqlalchemy import Column, Integer, String, ForeignKey, Text
+from sqlalchemy import Column, ForeignKey, Integer, String, Text
+
 from .base import db
 
 

@@ -1,17 +1,17 @@
 """Home page routes."""
-from flask import Blueprint, redirect, url_for, render_template, request, flash
-from flask_login import login_required, current_user
+import logging
 from datetime import datetime
-from ..models.user import Student, Staff, Admin
-from ..models.announcement import Announcement
-from ..models.room import RoomList, RoomBooking, EventBooking
-from ..models.face import RegisteredFace
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
 from ..models.base import db
+from ..models.face import RegisteredFace
+from ..models.room import EventBooking, RoomBooking
+from ..models.user import Staff, Student
 from ..services.announcement_service import AnnouncementService
 from ..services.room_service import RoomService
-from ..services.face_service import FaceService
 from ..utils.ui import render_ui_template
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -150,8 +150,8 @@ def admin():
     room_bookings = db.session.query(RoomBooking).all()
     event_bookings = db.session.query(EventBooking).all()
     
-    from ..models.feedback import Feedback
     from ..models.announcement import Announcement
+    from ..models.feedback import Feedback
     feedbacks = db.session.query(Feedback).all()
     announcements = db.session.query(Announcement).all()
     
@@ -184,8 +184,9 @@ def toast_partial():
 @login_required
 def ui_pulse():
     """Lightweight endpoint for periodic UI state synchronization."""
-    from flask import make_response
     import json
+
+    from flask import make_response
     
     triggers = {}
     
@@ -319,7 +320,8 @@ def feedback():
             flash('Please provide your feedback comments.', category='error')
             return redirect(url_for('home.feedback'))
 
-        booking_ref = f"{feedback_type} #{rbook_id if feedback_type == 'Room' else ebook_id}" if feedback_type else "General Feedback"
+        ref_id = rbook_id if feedback_type == 'Room' else ebook_id
+        booking_ref = f"{feedback_type} #{ref_id}" if feedback_type else "General Feedback"
         subject = f"Booking Experience: {booking_ref}"
 
         new_fb = Feedback(
@@ -497,5 +499,9 @@ def get_report():
             reports_created += 1
 
     db.session.commit()
-    flash(f"Report compiled for {month_name} {month_date.year}! ({reports_created} generated, {reports_updated} updated)", category="success")
+    flash(
+        f"Report compiled for {month_name} {month_date.year}! "
+        f"({reports_created} generated, {reports_updated} updated)",
+        category="success",
+    )
     return redirect(url_for('home.manage_reports'))

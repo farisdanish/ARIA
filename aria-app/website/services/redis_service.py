@@ -1,9 +1,9 @@
 """Redis service for event-driven communication."""
-import redis
 import json
-import os
 import logging
-from flask import current_app
+import os
+
+import redis
 
 logger = logging.getLogger(__name__)
 

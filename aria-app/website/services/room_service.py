@@ -1,9 +1,9 @@
 """Room service."""
-from typing import List, Optional
-from datetime import datetime
-from ..models.room import RoomList, RoomBooking, EventBooking
-from ..models.base import db
 import logging
+from datetime import datetime
+
+from ..models.base import db
+from ..models.room import EventBooking, RoomBooking, RoomList
 
 logger = logging.getLogger(__name__)
 
@@ -12,12 +12,12 @@ class RoomService:
     """Service for room operations."""
     
     @staticmethod
-    def get_all() -> List[RoomList]:
+    def get_all() -> list[RoomList]:
         """Get all rooms."""
         return db.session.query(RoomList).all()
 
     @staticmethod
-    def get_rooms_with_status(room_type: str = None) -> List[dict]:
+    def get_rooms_with_status(room_type: str = None) -> list[dict]:
         """
         Get all rooms with their current occupancy status.
         Status: 'Available', 'Occupied', 'Maintenance'
@@ -66,12 +66,12 @@ class RoomService:
         return rooms_with_status
     
     @staticmethod
-    def get_by_id(room_id: int) -> Optional[RoomList]:
+    def get_by_id(room_id: int) -> RoomList | None:
         """Get room by ID."""
         return db.session.query(RoomList).filter_by(RoomID=room_id).first()
     
     @staticmethod
-    def get_by_name(room_name: str) -> Optional[RoomList]:
+    def get_by_name(room_name: str) -> RoomList | None:
         """Get room by name."""
         return db.session.query(RoomList).filter_by(RoomName=room_name).first()
     
@@ -95,7 +95,7 @@ class RoomService:
     @staticmethod
     def update(room_id: int, room_name: str = None, room_info: str = None,
               room_type: str = None, room_status: str = None, 
-              room_img: str = None) -> Optional[RoomList]:
+              room_img: str = None) -> RoomList | None:
         """Update a room."""
         room = RoomService.get_by_id(room_id)
         if not room:

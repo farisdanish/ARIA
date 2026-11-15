@@ -38,7 +38,7 @@ def cleanup_expired_guests(app: Flask) -> None:
     """
     now = datetime.utcnow()
     guests = GuestUser.query.filter(
-        ((GuestUser.ExpiresAt == None) | (GuestUser.ExpiresAt < datetime.utcnow())) | (GuestUser.Status == 'expired')
+        ((GuestUser.ExpiresAt.is_(None)) | (GuestUser.ExpiresAt < now)) | (GuestUser.Status == 'expired')
     ).all()
     if not guests:
         return

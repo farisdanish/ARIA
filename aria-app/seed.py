@@ -1,12 +1,12 @@
-import os
-import sys
 from datetime import datetime, timedelta
+
 from website.app import create_app
-from website.models.base import db
-from website.models.user import Student, Staff, Admin
-from website.models.room import RoomList, RoomBooking, EventBooking
 from website.models.announcement import Announcement
+from website.models.base import db
+from website.models.room import EventBooking, RoomBooking, RoomList
+from website.models.user import Admin, Staff, Student
 from website.services.auth_service import AuthService
+
 
 def seed_database():
     app = create_app()
@@ -84,9 +84,21 @@ def seed_database():
         # 5. Create Announcements
         if not db.session.query(Announcement).first():
             announcements = [
-                Announcement(Title="Welcome to ARIA", Content="Welcome to the new ARIA Smart Booking Platform!", AdminID=admin_id),
-                Announcement(Title="Maintenance Notice", Content="Meeting Room A will be closed for maintenance tomorrow.", AdminID=admin_id),
-                Announcement(Title="Upcoming Career Fair", Content="Grand Hall will host the Career Fair next week.", AdminID=admin_id)
+                Announcement(
+                    Title="Welcome to ARIA",
+                    Content="Welcome to the new ARIA Smart Booking Platform!",
+                    AdminID=admin_id,
+                ),
+                Announcement(
+                    Title="Maintenance Notice",
+                    Content="Meeting Room A will be closed for maintenance tomorrow.",
+                    AdminID=admin_id,
+                ),
+                Announcement(
+                    Title="Upcoming Career Fair",
+                    Content="Grand Hall will host the Career Fair next week.",
+                    AdminID=admin_id,
+                ),
             ]
             db.session.add_all(announcements)
             print("Announcements created")

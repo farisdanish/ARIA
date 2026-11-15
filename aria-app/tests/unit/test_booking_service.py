@@ -12,9 +12,8 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from website.models.base import db
-from website.models.room import RoomBooking, EventBooking
+from website.models.room import EventBooking, RoomBooking
 from website.services.booking_service import BookingService
-
 
 # ---------------------------------------------------------------------------
 # Helpers

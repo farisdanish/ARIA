@@ -14,7 +14,6 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
-from ..utils.ui import render_ui_template
 
 from ..extensions import limiter
 from ..models.base import db
@@ -26,8 +25,8 @@ from ..services.demo_service import (
     DemoBusyError,
     DemoEnrollmentCompleteError,
 )
+from ..utils.ui import render_ui_template
 from ..utils.upload_validation import parse_data_url_image
-
 
 demo_bp = Blueprint('demo', __name__)
 

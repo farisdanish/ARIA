@@ -1,16 +1,16 @@
 """
 Face recognition module for edge device.
 """
+import logging
+from pathlib import Path
+
 import cv2
 import numpy as np
+from keras_facenet import FaceNet
 from numpy import asarray, expand_dims, load
 from PIL import Image
-from sklearn.preprocessing import LabelEncoder, Normalizer
 from sklearn.linear_model import SGDClassifier
-from keras_facenet import FaceNet
-from pathlib import Path
-import logging
-from typing import Optional, Tuple
+from sklearn.preprocessing import LabelEncoder, Normalizer
 
 from .config import ClientConfig
 
@@ -48,19 +48,17 @@ class FaceRecognizer:
         try:
             # Load embeddings
             data = load(str(embeddings_path))
-            trainX, trainy, testX, testy = data['arr_0'], data['arr_1'], data['arr_2'], data['arr_3']
-            
+            trainX, trainy = data['arr_0'], data['arr_1']
+
             # Normalize
             self.normalizer = Normalizer(norm='l2')
             trainX = self.normalizer.transform(trainX)
-            testX = self.normalizer.transform(testX)
             
             # Label encode
             self.label_encoder = LabelEncoder()
             self.label_encoder.fit(trainy)
             trainy_encoded = self.label_encoder.transform(trainy)
-            testy_encoded = self.label_encoder.transform(testy)
-            
+
             # Train classifier
             self.model = SGDClassifier(loss='log_loss')
             self.model.fit(trainX, trainy_encoded)
@@ -73,7 +71,7 @@ class FaceRecognizer:
             logger.error(f"Error loading face recognition model: {str(e)}")
             return False
     
-    def get_face(self, image: np.ndarray) -> Tuple[Optional[np.ndarray], int, int, int, int]:
+    def get_face(self, image: np.ndarray) -> tuple[np.ndarray | None, int, int, int, int]:
         """
         Extract face from image.
         
@@ -95,7 +93,7 @@ class FaceRecognizer:
         
         return face, x1, x2, y1, y2
     
-    def recognize_face(self, face_image: np.ndarray, expected_identity: str = None) -> Tuple[Optional[str], float]:
+    def recognize_face(self, face_image: np.ndarray, expected_identity: str = None) -> tuple[str | None, float]:
         """
         Recognize a face from an image.
         

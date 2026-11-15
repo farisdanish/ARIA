@@ -1,14 +1,13 @@
 """Face recognition service."""
+import logging
 import os
 import threading
 from pathlib import Path
-from typing import Optional, Tuple
 
 import numpy as np
+from flask import current_app
 from numpy import asarray, expand_dims, load, savez_compressed
 from PIL import Image
-from flask import current_app
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +62,7 @@ class FaceService:
         """Get path to faces embeddings file."""
         return Path(current_app.config.get('FACES_EMBEDDINGS_PATH', 'static/registered-faces-db-embeddings.npz'))
 
-    def get_face(self, image: np.ndarray) -> Tuple[Optional[np.ndarray], int, int, int, int]:
+    def get_face(self, image: np.ndarray) -> tuple[np.ndarray | None, int, int, int, int]:
         """
         Extract face from image.
 
@@ -86,7 +85,7 @@ class FaceService:
 
         return face, x1, x2, y1, y2
 
-    def extract_face(self, filename: str, required_size: Tuple[int, int] = (160, 160)) -> Optional[np.ndarray]:
+    def extract_face(self, filename: str, required_size: tuple[int, int] = (160, 160)) -> np.ndarray | None:
         """Extract face from image file."""
         cv2 = self._cv2()
         try:
@@ -137,7 +136,7 @@ class FaceService:
 
         return faces
 
-    def load_dataset(self, directory: str) -> Tuple[np.ndarray, np.ndarray]:
+    def load_dataset(self, directory: str) -> tuple[np.ndarray, np.ndarray]:
         """Load face dataset from directory structure."""
         X, y = [], []
         dir_path = Path(directory)
@@ -227,8 +226,8 @@ class FaceService:
     def load_trained_model(self, force_reload: bool = False) -> bool:
         """Load the trained face recognition model."""
         try:
-            from sklearn.preprocessing import LabelEncoder, Normalizer
             from sklearn.linear_model import SGDClassifier
+            from sklearn.preprocessing import LabelEncoder, Normalizer
 
             embeddings_file = self.get_faces_embeddings_file()
 
@@ -241,16 +240,14 @@ class FaceService:
                     return True
 
                 data = load(str(embeddings_file))
-                trainX, trainy, testX, testy = data['arr_0'], data['arr_1'], data['arr_2'], data['arr_3']
+                trainX, trainy = data['arr_0'], data['arr_1']
 
                 normalizer = Normalizer(norm='l2')
                 trainX = normalizer.transform(trainX)
-                testX = normalizer.transform(testX)
 
                 label_encoder = LabelEncoder()
                 label_encoder.fit(trainy)
                 trainy_encoded = label_encoder.transform(trainy)
-                testy_encoded = label_encoder.transform(testy)
 
                 model = SGDClassifier(loss='log_loss')
                 model.fit(trainX, trainy_encoded)
@@ -266,7 +263,7 @@ class FaceService:
             logger.error('Error loading face recognition model: %s', e)
             return False
 
-    def recognize_face(self, face_image: np.ndarray, confidence_threshold: float = None) -> Tuple[Optional[str], float]:
+    def recognize_face(self, face_image: np.ndarray, confidence_threshold: float = None) -> tuple[str | None, float]:
         """
         Recognize a face from an image.
 
@@ -317,7 +314,7 @@ class FaceService:
         face_image: np.ndarray,
         image_index: int,
         is_training: bool = True,
-    ) -> Optional[str]:
+    ) -> str | None:
         """
         Save a face image to the database.
 

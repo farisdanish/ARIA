@@ -1,7 +1,8 @@
 """Mail service for sending emails."""
-from flask_mail import Mail, Message
-from flask import current_app
 import logging
+
+from flask import current_app
+from flask_mail import Mail, Message
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,8 @@ class MailService:
                 <h2>QR Code for Your Booking</h2>
                 <p>Thank you for booking with ARIA. Please use the QR code below to check in at the laboratory.</p>
                 <div style="margin: 20px 0;">
-                    <img src="data:image/png;base64,{qr_image_base64}" alt="Booking QR Code" style="border: 1px solid #ccc; padding: 10px;" />
+                    <img src="data:image/png;base64,{qr_image_base64}" alt="Booking QR Code"
+                         style="border: 1px solid #ccc; padding: 10px;" />
                 </div>
                 <p><strong>Booking Type:</strong> {booking_type}</p>
                 <p><strong>Booking ID:</strong> {booking_id}</p>
