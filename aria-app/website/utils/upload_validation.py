@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import base64
-from typing import Optional, Tuple
 
 # JPEG: FF D8 FF; PNG: 89 50 4E 47 0D 0A 1A 0A
 _JPEG_PREFIX = b'\xff\xd8\xff'
 _PNG_PREFIX = b'\x89PNG\r\n\x1a\n'
 
 
-def detect_image_kind(data: bytes) -> Optional[str]:
+def detect_image_kind(data: bytes) -> str | None:
     """Return 'jpeg', 'png', or None if bytes are not a recognized image start."""
     if len(data) < 8:
         return None
@@ -20,7 +19,7 @@ def detect_image_kind(data: bytes) -> Optional[str]:
     return None
 
 
-def normalized_mime(mime: Optional[str]) -> Optional[str]:
+def normalized_mime(mime: str | None) -> str | None:
     if not mime:
         return None
     m = mime.split(';')[0].strip().lower()
@@ -29,7 +28,7 @@ def normalized_mime(mime: Optional[str]) -> Optional[str]:
     return m
 
 
-def parse_data_url_image(data_url: str) -> Tuple[Optional[str], bytes]:
+def parse_data_url_image(data_url: str) -> tuple[str | None, bytes]:
     """
     Parse a data URL or raw base64 payload from the client.
 
@@ -60,10 +59,10 @@ def parse_data_url_image(data_url: str) -> Tuple[Optional[str], bytes]:
 
 def validate_image_upload(
     raw: bytes,
-    content_type: Optional[str],
+    content_type: str | None,
     *,
     require_content_type: bool = True,
-) -> Tuple[bool, Optional[str], Optional[str]]:
+) -> tuple[bool, str | None, str | None]:
     """
     Validate body as JPEG or PNG using magic bytes and optional Content-Type.
 

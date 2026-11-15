@@ -1,6 +1,8 @@
 """Report model."""
-from datetime import datetime, date
-from sqlalchemy import Column, Integer, String, Text, DateTime, Date, Float, ForeignKey
+from datetime import datetime
+
+from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
+
 from .base import db
 
 

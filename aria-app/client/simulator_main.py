@@ -3,22 +3,17 @@
 ARIA Pi Simulator - Redis Driven Access Control
 Mimics a Raspberry Pi by listening to Redis events and performing mock recognition.
 """
-import sys
-import time
-import logging
 import json
-import redis
+import logging
 import threading
-import cv2
-import numpy as np
-from pathlib import Path
+import time
 from datetime import datetime
 
-# Adjust path to allow importing from parent package if needed
-sys.path.append(str(Path(__file__).parent.parent))
+import cv2
+import redis
 
-from client.config import ClientConfig
 from client.api_client import APIClient
+from client.config import ClientConfig
 from client.face_recognition import FaceRecognizer
 from client.hardware import DoorController
 
@@ -68,8 +63,7 @@ class PiSimulator:
         for message in pubsub.listen():
             if message['type'] == 'pmessage':
                 channel = message['channel']
-                data = json.loads(message['data'])
-                
+
                 if channel.startswith("watch_room:"):
                     room_id = int(channel.split(":")[1])
                     self.start_watching(room_id)
@@ -126,10 +120,12 @@ class PiSimulator:
                     continue
 
                 for img_path in test_dir.glob("*.jpg"):
-                    if stop_event.is_set(): break
-                    
+                    if stop_event.is_set():
+                        break
+
                     frame = cv2.imread(str(img_path))
-                    if frame is None: continue
+                    if frame is None:
+                        continue
                     
                     face, _, _, _, _ = self.face_recognizer.get_face(frame)
                     if face is not None:

@@ -1,22 +1,21 @@
 """Booking management routes."""
-from flask import Blueprint, request, flash, redirect, url_for, jsonify, render_template, make_response
-from flask_login import login_required, current_user
-from sqlalchemy import desc
+import logging
 from datetime import datetime
+
+from flask import Blueprint, current_app, flash, jsonify, make_response, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from config import BOOKING_CANCELLED_STATUS
+
+from ..models.base import db
+from ..models.room import EventBooking, RoomBooking
+from ..models.user import Staff, Student
 from ..services.booking_service import BookingService
-from ..services.room_service import RoomService
 from ..services.mail_service import MailService
 from ..services.qr_service import QRService
-from ..schemas.booking_schema import RoomBookingCreateSchema, EventBookingCreateSchema
-from ..utils.validation import validate_form_data
-from ..utils.ui import render_ui_template
-from ..models.user import Student, Staff
-from ..models.room import RoomBooking, EventBooking
-from ..models.base import db
-from flask import current_app
+from ..services.room_service import RoomService
 from ..utils.security import booking_owned_by_current_user, has_valid_device_token
-from config import BOOKING_CANCELLED_STATUS
-import logging
+from ..utils.ui import render_ui_template
 
 logger = logging.getLogger(__name__)
 
@@ -662,7 +661,13 @@ def qr_checkin():
     if not token or not booking_id:
         if request.is_json:
             return jsonify({"success": False, "message": "Missing token or booking ID."}), 400
-        return render_ui_template("checkin_qr.html", ui_group="public", user=current_user, success=False, message="Invalid QR code.")
+        return render_ui_template(
+            "checkin_qr.html",
+            ui_group="public",
+            user=current_user,
+            success=False,
+            message="Invalid QR code.",
+        )
 
     try:
         booking_id = int(booking_id)
@@ -707,8 +712,17 @@ def qr_checkin():
             "unlock_door": success,   # Still return true for legacy support
         }), 200 if success else 400
 
-    if not device_request and not current_user.is_Admin() and not success and message == "This QR code does not belong to your account.":
-        return render_ui_template("checkin_qr.html", ui_group="public", user=current_user, success=False, message=message), 403
+    unauthorized_qr = (
+        not device_request
+        and not current_user.is_Admin()
+        and not success
+        and message == "This QR code does not belong to your account."
+    )
+    if unauthorized_qr:
+        return (
+            render_ui_template("checkin_qr.html", ui_group="public", user=current_user, success=False, message=message),
+            403,
+        )
 
     # Browser / phone scan path
     if success and booking:

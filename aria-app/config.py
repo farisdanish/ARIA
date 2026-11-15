@@ -3,8 +3,9 @@ Configuration management for ARIA application.
 Secrets and database URLs must come from the environment — no production-safe fallbacks.
 """
 import os
-from pathlib import Path
 from datetime import timedelta
+from pathlib import Path
+
 from dotenv import load_dotenv
 
 # Load production env if readable, then fallback to local .env

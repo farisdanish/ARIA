@@ -1,4 +1,4 @@
-from website.utils.ui import should_use_aria_ui, aria_template_name
+from website.utils.ui import aria_template_name, should_use_aria_ui
 
 
 def test_aria_template_name_maps_html_suffix():

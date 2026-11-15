@@ -1,19 +1,21 @@
 """API route handlers."""
-from flask_restx import Resource, Namespace, fields
-from flask import send_from_directory, current_app, request
+import base64
+import logging
 from datetime import datetime
-from ...models.user import Student, Staff
-from ...models.room import RoomList, RoomBooking
+
+import cv2
+import numpy as np
+from flask import current_app, request, send_from_directory
+from flask_restx import Namespace, Resource, fields
+
 from ...models.access import RoomAccessLog
 from ...models.base import db
+from ...models.room import RoomBooking
+from ...models.user import Staff, Student
+from ...services.face_service import FaceService
 from ...services.mail_service import MailService
 from ...services.room_service import RoomService
-from ...services.face_service import FaceService
 from ...utils.security import admin_api_required, device_api_required, session_or_device_required
-import logging
-import base64
-import numpy as np
-import cv2
 
 logger = logging.getLogger(__name__)
 

@@ -1,6 +1,7 @@
 """Booking validation schemas."""
-from marshmallow import Schema, fields, validate, validates_schema, ValidationError
 from datetime import datetime
+
+from marshmallow import Schema, ValidationError, fields, validate, validates_schema
 
 
 class RoomBookingSchema(Schema):

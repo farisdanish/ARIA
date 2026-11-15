@@ -1,10 +1,11 @@
 """Announcement service."""
+import logging
 from datetime import datetime
-from typing import List, Optional
+
 from sqlalchemy import desc
+
 from ..models.announcement import Announcement
 from ..models.base import db
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +14,7 @@ class AnnouncementService:
     """Service for announcement operations."""
     
     @staticmethod
-    def get_all(order_by_date: bool = True) -> List[Announcement]:
+    def get_all(order_by_date: bool = True) -> list[Announcement]:
         """Get all announcements."""
         query = db.session.query(Announcement)
         if order_by_date:
@@ -21,7 +22,7 @@ class AnnouncementService:
         return query.all()
 
     @staticmethod
-    def get_feed(search: str = None, page: int = 1, per_page: int = 10) -> tuple[List[Announcement], bool]:
+    def get_feed(search: str = None, page: int = 1, per_page: int = 10) -> tuple[list[Announcement], bool]:
         """
         Get paginated and filtered announcements.
         Returns (list of announcements, has_more_boolean)
@@ -44,7 +45,7 @@ class AnnouncementService:
         return results[:per_page], has_more
     
     @staticmethod
-    def get_by_id(announce_id: int) -> Optional[Announcement]:
+    def get_by_id(announce_id: int) -> Announcement | None:
         """Get announcement by ID."""
         return db.session.query(Announcement).filter_by(AnnounceID=announce_id).first()
     
@@ -63,7 +64,7 @@ class AnnouncementService:
         return announcement
     
     @staticmethod
-    def update(announce_id: int, title: str, content: str) -> Optional[Announcement]:
+    def update(announce_id: int, title: str, content: str) -> Announcement | None:
         """Update an announcement."""
         announcement = AnnouncementService.get_by_id(announce_id)
         if not announcement:

@@ -1,9 +1,9 @@
 """File utility functions."""
-from pathlib import Path
-from werkzeug.utils import secure_filename
-from flask import current_app
-from typing import Optional
 import logging
+from pathlib import Path
+
+from flask import current_app
+from werkzeug.utils import secure_filename
 
 from .upload_validation import validate_image_upload
 
@@ -18,7 +18,7 @@ def allowed_file(filename: str) -> bool:
     return ext in current_app.config.get('ALLOWED_EXTENSIONS', {'png', 'jpg', 'jpeg'})
 
 
-def save_uploaded_file(file, subfolder: str = '', filename: str = None) -> Optional[str]:
+def save_uploaded_file(file, subfolder: str = '', filename: str = None) -> str | None:
     """
     Save an uploaded file.
 

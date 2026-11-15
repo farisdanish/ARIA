@@ -1,9 +1,10 @@
 """Authentication service."""
-import bcrypt
-from typing import Optional
-from ..models.user import Student, Staff, Admin
-from ..models.base import db
 import logging
+
+import bcrypt
+
+from ..models.base import db
+from ..models.user import Admin, Staff, Student
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ class AuthService:
             return False
     
     @staticmethod
-    def find_user(user_id: str) -> Optional[Student | Staff | Admin]:
+    def find_user(user_id: str) -> Student | Staff | Admin | None:
         """Find a user by ID (checks all user types)."""
         student = db.session.query(Student).filter_by(StudID=user_id).first()
         if student:
@@ -43,7 +44,7 @@ class AuthService:
         return None
     
     @staticmethod
-    def authenticate_user(user_id: str, password: str) -> Optional[Student | Staff | Admin]:
+    def authenticate_user(user_id: str, password: str) -> Student | Staff | Admin | None:
         """
         Authenticate a user.
         

@@ -1,6 +1,7 @@
-import os
-from website import create_app
 import logging
+import os
+
+from website import create_app
 
 logger = logging.getLogger(__name__)
 
@@ -13,5 +14,6 @@ if __name__ == '__main__': #only if main.py is run
         seed_database()
         logger.info("Seeding complete.")
         
+    host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", 5000))
-    app0.run(host='0.0.0.0', port=port, debug=app0.config['DEBUG'])    # Expose app for Docker networking
+    app0.run(host=host, port=port, debug=app0.config['DEBUG'])

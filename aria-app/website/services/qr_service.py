@@ -1,15 +1,17 @@
 """QR code check-in service."""
-import hashlib
-import secrets
-import qrcode
-import io
 import base64
-from datetime import datetime
-from typing import Optional, Tuple
-from ..models.room import RoomBooking, EventBooking
-from ..models.base import db
+import hashlib
+import io
 import logging
+import secrets
+from datetime import datetime
+
+import qrcode
+
 from config import BOOKING_CANCELLED_STATUS
+
+from ..models.base import db
+from ..models.room import EventBooking, RoomBooking
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +129,7 @@ class QRService:
         booking_id: int,
         *,
         expected_user_id: str | None = None,
-    ) -> Tuple[bool, str, Optional[RoomBooking]]:
+    ) -> tuple[bool, str, RoomBooking | None]:
         """
         Validate a QR check-in attempt for a room booking.
 
@@ -180,7 +182,7 @@ class QRService:
         booking_id: int,
         *,
         expected_user_id: str | None = None,
-    ) -> Tuple[bool, str, Optional[EventBooking]]:
+    ) -> tuple[bool, str, EventBooking | None]:
         """
         Validate a QR check-in attempt for an event booking.
 

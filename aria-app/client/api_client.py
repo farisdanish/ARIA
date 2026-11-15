@@ -1,10 +1,11 @@
 """
 API Client for communicating with ARIA server.
 """
-import requests
 import logging
-from typing import Optional, Dict, List
 from datetime import datetime
+
+import requests
+
 from .config import ClientConfig
 
 logger = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ class APIClient:
         if ClientConfig.DEVICE_API_TOKEN:
             self.session.headers['Authorization'] = f'Bearer {ClientConfig.DEVICE_API_TOKEN}'
     
-    def _get(self, endpoint: str) -> Optional[Dict]:
+    def _get(self, endpoint: str) -> dict | None:
         """Make GET request."""
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         try:
@@ -35,7 +36,7 @@ class APIClient:
             logger.error(f"GET request failed for {url}: {str(e)}")
             return None
     
-    def _post(self, endpoint: str, data: Dict) -> bool:
+    def _post(self, endpoint: str, data: dict) -> bool:
         """Make POST request."""
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         try:
@@ -46,12 +47,12 @@ class APIClient:
             logger.error(f"POST request failed for {url}: {str(e)}")
             return False
     
-    def get_rooms(self) -> List[Dict]:
+    def get_rooms(self) -> list[dict]:
         """Get all rooms."""
         result = self._get('roomlist')
         return result if result else []
     
-    def get_room_bookings(self) -> List[Dict]:
+    def get_room_bookings(self) -> list[dict]:
         """Get all room bookings."""
         result = self._get('rbooklists')
         return result if result else []

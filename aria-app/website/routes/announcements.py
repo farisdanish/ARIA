@@ -1,14 +1,13 @@
 """Announcement management routes."""
-from flask import Blueprint, render_template, request, flash, redirect, url_for, jsonify
-from flask_login import login_required, current_user
-from ..services.announcement_service import AnnouncementService
-from ..services.mail_service import MailService
-from ..models.base import db
-from ..schemas.announcement_schema import AnnouncementCreateSchema
-from ..utils.validation import validate_form_data
-from ..utils.ui import render_ui_template
-from flask import current_app
 import logging
+
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from ..schemas.announcement_schema import AnnouncementCreateSchema
+from ..services.announcement_service import AnnouncementService
+from ..utils.ui import render_ui_template
+from ..utils.validation import validate_form_data
 
 logger = logging.getLogger(__name__)
 

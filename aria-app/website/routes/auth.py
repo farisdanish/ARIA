@@ -1,12 +1,14 @@
 """Authentication routes."""
-from flask import Blueprint, request, flash, redirect, url_for, session
-from flask_login import login_user, login_required, logout_user, current_user
-from ..extensions import limiter
-from ..services.auth_service import AuthService
-from ..models.user import Student, Staff
-from ..models.base import db
-from ..utils.ui import render_ui_template
 import logging
+
+from flask import Blueprint, flash, redirect, request, session, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+
+from ..extensions import limiter
+from ..models.base import db
+from ..models.user import Staff, Student
+from ..services.auth_service import AuthService
+from ..utils.ui import render_ui_template
 
 logger = logging.getLogger(__name__)
 
