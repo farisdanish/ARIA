@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from config import TestingConfig
 from website.app import create_app
 from website.models.base import db
 from website.models.room import RoomList
@@ -27,14 +28,20 @@ pytestmark = [
 
 
 @pytest.fixture
-def pg_app():
+def pg_app(monkeypatch):
     """Create a Flask app bound to the real PostgreSQL test database."""
+    monkeypatch.setattr(TestingConfig, 'SQLALCHEMY_DATABASE_URI', TEST_DATABASE_URL)
+    monkeypatch.setattr(
+        TestingConfig,
+        'SQLALCHEMY_ENGINE_OPTIONS',
+        {'pool_size': 5, 'max_overflow': 2},
+    )
     app = create_app('testing')
-    app.config['SQLALCHEMY_DATABASE_URI'] = TEST_DATABASE_URL
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_size': 5, 'max_overflow': 2}
 
     with app.app_context():
-        db.engine.dispose()
+        assert db.engine.dialect.name == 'postgresql', (
+            f'Expected postgresql dialect, got {db.engine.dialect.name}'
+        )
         db.drop_all()
         db.create_all()
         yield app
