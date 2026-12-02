@@ -57,5 +57,27 @@ Ensure `RaspPiScript/*.npz` remains present in `.gitignore` (added in Phase 0).
    - Rotate or invalidate any biometric training datasets if privacy policy requires re-enrollment.
 5. **Re-clone on all machines** (do **not** `git pull` into old clones):
    - Local workstation: fresh clone or `git fetch --all && git reset --hard origin/master` after backing up `.agents/` and `aria-app/instance/`.
-   - `ogumucodes-vm`: back up `/home/aria/ARIA/aria-app/instance/` and `/etc/aria/.env`, re-clone `/home/aria/ARIA`, and restore `instance/` files.
+   - `ogumucodes-vm` (OCI production VM — preserves `aria-app/venv/`, `aria-app/instance/`, and `/etc/aria/.env` with zero service interruption):
+     ```bash
+     ssh ubuntu@149.118.139.48
+
+     # 1. Ensure instance/ has the .npz files before resetting Git
+     ls -lh /home/aria/ARIA/aria-app/instance/registered-faces-db*.npz
+     sudo -u aria cp -n /home/aria/ARIA/RaspPiScript/registered-faces-db.npz /home/aria/ARIA/aria-app/instance/
+     sudo -u aria cp -n /home/aria/ARIA/RaspPiScript/registered-faces-db-embeddings.npz /home/aria/ARIA/aria-app/instance/
+
+     # 2. Re-align /home/aria/ARIA with rewritten origin/master & purge local Git objects
+     sudo -u aria bash -c '
+       cd /home/aria/ARIA
+       git fetch origin
+       git reset --hard origin/master
+       git reflog expire --expire=now --all
+       git gc --prune=now --aggressive
+       git log --all --full-history -- RaspPiScript/registered-faces-db.npz RaspPiScript/registered-faces-db-embeddings.npz | wc -l
+     '
+
+     # 3. Verify services remain healthy before merging PRs to master
+     sudo systemctl status aria valkey-server caddy --no-pager
+     aria-health
+     ```
    - Raspberry Pi edge devices: re-clone or sync embeddings solely via the authenticated `/api/faces` and `/api/facesembeds` Device API endpoints.
