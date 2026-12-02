@@ -25,4 +25,5 @@ pythonpath = ["."]
 testpaths = ["tests"]
 markers = [
     "e2e: End-to-end Playwright browser smoke tests.",
+    "postgres: Integration tests requiring a real PostgreSQL database via TEST_DATABASE_URL.",
 ]
