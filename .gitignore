@@ -75,6 +75,7 @@ aria-app/client/*.log
 *.h5
 *.pkl
 aria-app/client/*.npz
+RaspPiScript/*.npz
 
 # Local agent tools & notes
 .agents/
