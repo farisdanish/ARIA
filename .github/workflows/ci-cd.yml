@@ -112,6 +112,18 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check if pi-simulator client changed
+        id: client-changes
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/master" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "pull_request" ] && git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- aria-app/client/ | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Build flask-app image
@@ -121,10 +133,15 @@ jobs:
           file: ./aria-app/Dockerfile
           push: false
           tags: aria-flask-app:ci
+          cache-from: type=gha,scope=flask-app
+          cache-to: type=gha,mode=max,scope=flask-app
       - name: Build pi-simulator image
+        if: steps.client-changes.outputs.changed == 'true'
         uses: docker/build-push-action@v5
         with:
           context: ./aria-app/client
           file: ./aria-app/client/Dockerfile.simulator
           push: false
           tags: aria-pi-simulator:ci
+          cache-from: type=gha,scope=pi-simulator
+          cache-to: type=gha,mode=max,scope=pi-simulator
