@@ -23,7 +23,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let valkey = redis::Client::open(cfg.valkey_url.as_str())?;
 
-    let state = AppState::new(db, valkey);
+    let state = AppState::with_auth(
+        db,
+        valkey,
+        cfg.device_api_token.clone(),
+        cfg.session_ttl_secs,
+    );
     let app = build_router(state);
 
     let addr = cfg.bind_addr();

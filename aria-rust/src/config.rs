@@ -6,6 +6,8 @@ pub struct AppConfig {
     pub port: u16,
     pub database_url: String,
     pub valkey_url: String,
+    pub device_api_token: String,
+    pub session_ttl_secs: u64,
 }
 
 impl AppConfig {
@@ -19,12 +21,19 @@ impl AppConfig {
             .map_err(|_| "DATABASE_URL environment variable is required".to_string())?;
         let valkey_url =
             env::var("VALKEY_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379/0".to_string());
+        let device_api_token = env::var("DEVICE_API_TOKEN").unwrap_or_default();
+        let session_ttl_secs = env::var("SESSION_TTL_SECS")
+            .unwrap_or_else(|_| "86400".to_string())
+            .parse::<u64>()
+            .map_err(|e| format!("Invalid SESSION_TTL_SECS: {e}"))?;
 
         Ok(Self {
             host,
             port,
             database_url,
             valkey_url,
+            device_api_token,
+            session_ttl_secs,
         })
     }
 
