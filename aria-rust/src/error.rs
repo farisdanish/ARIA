@@ -11,6 +11,12 @@ pub enum AppError {
     #[error("invalid credentials")]
     InvalidCredentials,
 
+    #[error("unauthorized: {0}")]
+    Unauthorized(String),
+
+    #[error("forbidden: {0}")]
+    Forbidden(String),
+
     #[error("account is not approved: {0}")]
     AccountNotApproved(String),
 
@@ -38,19 +44,70 @@ struct ErrorBody {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, code) = match &self {
-            Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
-            Self::AccountNotApproved(_) => (StatusCode::FORBIDDEN, "account_not_approved"),
-            Self::Validation(_) => (StatusCode::UNPROCESSABLE_ENTITY, "validation_error"),
-            Self::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
-            Self::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
-            Self::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "database_error"),
-            Self::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+        let (status, code, message) = match &self {
+            Self::InvalidCredentials => (
+                StatusCode::UNAUTHORIZED,
+                "invalid_credentials",
+                self.to_string(),
+            ),
+            Self::Unauthorized(_) => (StatusCode::UNAUTHORIZED, "unauthorized", self.to_string()),
+            Self::Forbidden(_) => (StatusCode::FORBIDDEN, "forbidden", self.to_string()),
+            Self::AccountNotApproved(_) => (
+                StatusCode::FORBIDDEN,
+                "account_not_approved",
+                self.to_string(),
+            ),
+            Self::Validation(_) => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "validation_error",
+                self.to_string(),
+            ),
+            Self::NotFound(_) => (StatusCode::NOT_FOUND, "not_found", self.to_string()),
+            Self::Conflict(_) => (StatusCode::CONFLICT, "conflict", self.to_string()),
+            Self::Database(err) => {
+                if let sqlx::Error::Database(db_err) = err {
+                    match db_err.code().as_deref() {
+                        Some("23505") => (
+                            StatusCode::CONFLICT,
+                            "conflict",
+                            "resource already exists".to_string(),
+                        ),
+                        Some("23503") => (
+                            StatusCode::UNPROCESSABLE_ENTITY,
+                            "validation_error",
+                            "referenced resource does not exist".to_string(),
+                        ),
+                        _ => {
+                            tracing::error!(error = %err, "database error");
+                            (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                "database_error",
+                                "internal server error".to_string(),
+                            )
+                        }
+                    }
+                } else {
+                    tracing::error!(error = %err, "database error");
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "database_error",
+                        "internal server error".to_string(),
+                    )
+                }
+            }
+            Self::Internal(msg) => {
+                tracing::error!(error = %msg, "internal error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_error",
+                    "internal server error".to_string(),
+                )
+            }
         };
 
         let body = ErrorBody {
             error: code.to_string(),
-            message: self.to_string(),
+            message,
         };
 
         (status, Json(body)).into_response()
