@@ -8,6 +8,55 @@ pub struct AppConfig {
     pub valkey_url: String,
     pub device_api_token: String,
     pub session_ttl_secs: u64,
+    pub ml_service_url: String,
+    pub ml_timeout_ms: u64,
+    pub faces_db_path: String,
+    pub faces_db_file: String,
+    pub faces_embeds_file: String,
+    pub smtp_host: Option<String>,
+    pub smtp_port: u16,
+    pub smtp_user: Option<String>,
+    pub smtp_pass: Option<String>,
+    pub smtp_from: String,
+    pub flask_upstream_url: Option<String>,
+    pub static_dir: String,
+    pub skip_background_workers: bool,
+    pub otel_endpoint: Option<String>,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            host: "127.0.0.1".to_string(),
+            port: 8001,
+            database_url: String::new(),
+            valkey_url: "redis://127.0.0.1:6379/0".to_string(),
+            device_api_token: String::new(),
+            session_ttl_secs: 86_400,
+            ml_service_url: "http://127.0.0.1:8002".to_string(),
+            ml_timeout_ms: 5_000,
+            faces_db_path: "../aria-app/website/static/MalaysianFacesDB".to_string(),
+            faces_db_file: "../aria-app/instance/registered-faces-db.npz".to_string(),
+            faces_embeds_file: "../aria-app/instance/registered-faces-db-embeddings.npz"
+                .to_string(),
+            smtp_host: None,
+            smtp_port: 587,
+            smtp_user: None,
+            smtp_pass: None,
+            smtp_from: "noreply@aria.local".to_string(),
+            flask_upstream_url: None,
+            static_dir: "../aria-app/website/static".to_string(),
+            skip_background_workers: false,
+            otel_endpoint: None,
+        }
+    }
+}
+
+fn non_empty_env(key: &str) -> Option<String> {
+    env::var(key)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
 impl AppConfig {
@@ -27,6 +76,38 @@ impl AppConfig {
             .parse::<u64>()
             .map_err(|e| format!("Invalid SESSION_TTL_SECS: {e}"))?;
 
+        let ml_service_url =
+            env::var("ML_SERVICE_URL").unwrap_or_else(|_| "http://127.0.0.1:8002".to_string());
+        let ml_timeout_ms = env::var("ML_TIMEOUT_MS")
+            .unwrap_or_else(|_| "5000".to_string())
+            .parse::<u64>()
+            .map_err(|e| format!("Invalid ML_TIMEOUT_MS: {e}"))?;
+
+        let faces_db_path = env::var("FACES_DB_PATH")
+            .unwrap_or_else(|_| "../aria-app/website/static/MalaysianFacesDB".to_string());
+        let faces_db_file = env::var("FACES_DB_FILE")
+            .unwrap_or_else(|_| "../aria-app/instance/registered-faces-db.npz".to_string());
+        let faces_embeds_file = env::var("FACES_EMBEDS_FILE").unwrap_or_else(|_| {
+            "../aria-app/instance/registered-faces-db-embeddings.npz".to_string()
+        });
+
+        let smtp_host = non_empty_env("SMTP_HOST");
+        let smtp_port = env::var("SMTP_PORT")
+            .unwrap_or_else(|_| "587".to_string())
+            .parse::<u16>()
+            .map_err(|e| format!("Invalid SMTP_PORT: {e}"))?;
+        let smtp_user = non_empty_env("SMTP_USER");
+        let smtp_pass = non_empty_env("SMTP_PASS");
+        let smtp_from = env::var("SMTP_FROM").unwrap_or_else(|_| "noreply@aria.local".to_string());
+
+        let flask_upstream_url = non_empty_env("FLASK_UPSTREAM_URL");
+        let static_dir =
+            env::var("STATIC_DIR").unwrap_or_else(|_| "../aria-app/website/static".to_string());
+        let skip_background_workers = env::var("SKIP_BACKGROUND_WORKERS")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+            .unwrap_or(false);
+        let otel_endpoint = non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT");
+
         Ok(Self {
             host,
             port,
@@ -34,6 +115,20 @@ impl AppConfig {
             valkey_url,
             device_api_token,
             session_ttl_secs,
+            ml_service_url,
+            ml_timeout_ms,
+            faces_db_path,
+            faces_db_file,
+            faces_embeds_file,
+            smtp_host,
+            smtp_port,
+            smtp_user,
+            smtp_pass,
+            smtp_from,
+            flask_upstream_url,
+            static_dir,
+            skip_background_workers,
+            otel_endpoint,
         })
     }
 

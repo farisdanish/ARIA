@@ -1,0 +1,21 @@
+[Unit]
+Description=ARIA Laravel Rust Web & API Service
+After=network.target valkey-server.service postgresql@16-main.service
+Wants=valkey-server.service
+
+[Service]
+Type=simple
+User=aria
+Group=aria
+WorkingDirectory=/home/aria/ARIA/aria-rust
+EnvironmentFile=/etc/aria/.env
+Environment=APP_HOST=127.0.0.1
+Environment=APP_PORT=8001
+ExecStart=/usr/local/bin/aria-rust
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

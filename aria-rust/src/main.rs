@@ -1,20 +1,47 @@
 use std::time::Duration;
 
-use aria_rust::{build_router, config::AppConfig, state::AppState};
+use aria_rust::{
+    build_router,
+    config::AppConfig,
+    jobs::{scheduler::run_scheduler_loop, worker::run_worker_loop},
+    observability::init_tracing,
+    state::AppState,
+};
 use sqlx::postgres::PgPoolOptions;
-use tokio::net::TcpListener;
-use tracing_subscriber::{EnvFilter, fmt};
+use tokio::{net::TcpListener, sync::watch};
+
+async fn shutdown_signal(shutdown_tx: watch::Sender<bool>) {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sig) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            sig.recv().await;
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+
+    tracing::info!("Shutdown signal received; draining server and background tasks");
+    let _ = shutdown_tx.send(true);
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = dotenvy::dotenv();
 
-    fmt()
-        .with_env_filter(EnvFilter::from_default_env())
-        .json()
-        .init();
-
     let cfg = AppConfig::from_env()?;
+    init_tracing(cfg.otel_endpoint.as_deref());
 
     let db = PgPoolOptions::new()
         .max_connections(10)
@@ -22,19 +49,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .connect_lazy(&cfg.database_url)?;
 
     let valkey = redis::Client::open(cfg.valkey_url.as_str())?;
+    let state = AppState::from_config(db, valkey, cfg.clone());
 
-    let state = AppState::with_auth(
-        db,
-        valkey,
-        cfg.device_api_token.clone(),
-        cfg.session_ttl_secs,
-    );
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+
+    if !cfg.skip_background_workers {
+        tokio::spawn(run_worker_loop(state.clone(), shutdown_rx.clone()));
+        tokio::spawn(run_scheduler_loop(state.clone(), shutdown_rx));
+        tracing::info!("Spawned Valkey background job worker and scheduler");
+    }
+
     let app = build_router(state);
-
     let addr = cfg.bind_addr();
-    tracing::info!(%addr, "Starting ARIA Laravel Rust PoC server");
+    tracing::info!(%addr, "Starting ARIA Laravel Rust server");
     let listener = TcpListener::bind(&addr).await?;
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal(shutdown_tx))
+        .await?;
 
     Ok(())
 }
