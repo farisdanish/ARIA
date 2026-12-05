@@ -96,10 +96,11 @@ pub struct DeviceAccessEventInput {
     pub timestamp: Option<NaiveDateTime>,
 }
 
-pub async fn create_access_log(
+pub async fn create_access_log_idempotent(
     pool: &PgPool,
     input: CreateAccessLogInput,
-) -> Result<RoomAccessLog, AppError> {
+    event_id: Option<&str>,
+) -> Result<Option<RoomAccessLog>, AppError> {
     if input.status != 0 && input.status != 1 {
         return Err(AppError::Validation(
             "status must be 0 (denied) or 1 (granted)".to_string(),
@@ -109,8 +110,9 @@ pub async fn create_access_log(
     let timestamp = input.timestamp.unwrap_or_else(now_myt);
     let log = sqlx::query_as::<_, RoomAccessLog>(
         r#"
-        INSERT INTO roomaccesslog ("RoomID", "StudID", "StaffID", "Status", "Timestamp")
-        VALUES ($1, $2, $3, $4, $5)
+        INSERT INTO roomaccesslog ("RoomID", "StudID", "StaffID", "Status", "Timestamp", "event_id")
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT ("event_id") DO NOTHING
         RETURNING "rmaID", "RoomID", "StudID", "StaffID", "Status", "Timestamp"
         "#,
     )
@@ -119,10 +121,20 @@ pub async fn create_access_log(
     .bind(input.staff_id)
     .bind(input.status)
     .bind(timestamp)
-    .fetch_one(pool)
+    .bind(event_id)
+    .fetch_optional(pool)
     .await?;
 
     Ok(log)
+}
+
+pub async fn create_access_log(
+    pool: &PgPool,
+    input: CreateAccessLogInput,
+) -> Result<RoomAccessLog, AppError> {
+    create_access_log_idempotent(pool, input, None)
+        .await?
+        .ok_or_else(|| AppError::Internal("unexpected conflict on null event_id".to_string()))
 }
 
 pub async fn list_access_logs(pool: &PgPool) -> Result<Vec<RoomAccessLog>, AppError> {

@@ -6,7 +6,7 @@ use axum::{
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use chrono::{Duration as ChronoDuration, NaiveDateTime};
+use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -18,7 +18,7 @@ use crate::{
         room::RoomStatus,
     },
     error::AppError,
-    jobs::queue::{DEFAULT_IDEMPOTENCY_TTL_SECS, JobPayload, claim_idempotency_key, enqueue_job},
+    jobs::queue::{JobPayload, enqueue_job},
     middleware::auth::{AdminUser, DeviceAuth, SessionOrDevice},
     state::AppState,
 };
@@ -150,9 +150,10 @@ pub async fn get_faces_embeds(
 
 pub async fn post_device_access_event(
     State(state): State<AppState>,
-    _device: DeviceAuth,
+    device: DeviceAuth,
     Json(payload): Json<DeviceAccessEventInput>,
 ) -> Result<Response, AppError> {
+    device.ensure_room(payload.room_id)?;
     let event_id = payload.event_id.trim();
     if event_id.is_empty() {
         return Err(AppError::Validation("event_id is required".to_string()));
@@ -164,20 +165,35 @@ pub async fn post_device_access_event(
         ));
     }
 
-    let idemp_key = format!("aria:idemp:device_event:{event_id}");
-    let claimed =
-        claim_idempotency_key(&state.valkey, &idemp_key, DEFAULT_IDEMPOTENCY_TTL_SECS).await?;
-    if !claimed {
+    let now = now_myt();
+    let timestamp = payload.timestamp.unwrap_or(now);
+    let mut tx = state.db.begin().await?;
+
+    let inserted = sqlx::query_as::<_, RoomAccessLog>(
+        r#"
+        INSERT INTO roomaccesslog ("RoomID", "StudID", "StaffID", "Status", "Timestamp", "event_id")
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT ("event_id") DO NOTHING
+        RETURNING "rmaID", "RoomID", "StudID", "StaffID", "Status", "Timestamp"
+        "#,
+    )
+    .bind(payload.room_id)
+    .bind(&payload.stud_id)
+    .bind(&payload.staff_id)
+    .bind(payload.status)
+    .bind(timestamp)
+    .bind(event_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(log) = inserted else {
+        tx.rollback().await?;
         return Ok((
             StatusCode::OK,
             Json(json!({ "status": "duplicate", "event_id": event_id })),
         )
             .into_response());
-    }
-
-    let now = now_myt();
-    let timestamp = payload.timestamp.unwrap_or(now);
-    let mut tx = state.db.begin().await?;
+    };
 
     if payload.status == 1
         && let Some(actor_id) = payload.stud_id.as_deref().or(payload.staff_id.as_deref())
@@ -233,31 +249,42 @@ pub async fn post_device_access_event(
         }
     }
 
-    let log = sqlx::query_as::<_, RoomAccessLog>(
-        r#"
-        INSERT INTO roomaccesslog ("RoomID", "StudID", "StaffID", "Status", "Timestamp")
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING "rmaID", "RoomID", "StudID", "StaffID", "Status", "Timestamp"
-        "#,
-    )
-    .bind(payload.room_id)
-    .bind(payload.stud_id)
-    .bind(payload.staff_id)
-    .bind(payload.status)
-    .bind(timestamp)
-    .fetch_one(&mut *tx)
-    .await?;
-
     tx.commit().await?;
 
     let actor_id = log.stud_id.clone().or_else(|| log.staff_id.clone());
+    if log.status == 1
+        && let Err(err) = set_door_unlock_pulse(
+            &state.valkey,
+            log.room_id,
+            "access_granted",
+            None,
+            actor_id.clone(),
+        )
+        .await
+    {
+        tracing::error!(
+            error = %err,
+            room_id = log.room_id,
+            event_id = %event_id,
+            "Failed to write one-time door unlock pulse after access grant"
+        );
+    }
+
     let job = JobPayload::AccessEventNotify {
         room_id: log.room_id,
         actor_id,
         granted: log.status == 1,
         event_key: event_id.to_string(),
     };
-    let _ = enqueue_job(&state.valkey, &job).await;
+    if let Err(err) = enqueue_job(&state.valkey, &job).await {
+        tracing::error!(
+            error = %err,
+            event_id = %event_id,
+            room_id = log.room_id,
+            "Failed to enqueue access event notification job"
+        );
+        state.metrics.record_job("access_event_notify", "enqueue_error");
+    }
 
     Ok((StatusCode::CREATED, Json(log)).into_response())
 }
@@ -279,14 +306,15 @@ pub async fn recognize_frame(
     );
     let timeout = Duration::from_millis(state.config.ml_timeout_ms);
 
-    let resp = state
+    let mut req_builder = state
         .http_client
         .post(&endpoint)
         .timeout(timeout)
-        .json(&json!({ "image": payload.image }))
-        .send()
-        .await
-        .map_err(|err| {
+        .json(&json!({ "image": payload.image }));
+    if !state.config.ml_internal_token.is_empty() {
+        req_builder = req_builder.bearer_auth(&state.config.ml_internal_token);
+    }
+    let resp = req_builder.send().await.map_err(|err| {
             if err.is_timeout() {
                 state.metrics.record_ml("timeout");
                 AppError::GatewayTimeout("face recognition service timed out".to_string())
@@ -344,10 +372,14 @@ pub async fn train_faces(
         "{}/ml/train",
         state.config.ml_service_url.trim_end_matches('/')
     );
-    let resp = state
+    let mut req_builder = state
         .http_client
         .post(&endpoint)
-        .timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(120));
+    if !state.config.ml_internal_token.is_empty() {
+        req_builder = req_builder.bearer_auth(&state.config.ml_internal_token);
+    }
+    let resp = req_builder
         .send()
         .await
         .map_err(|err| AppError::BadGateway(format!("ML train request failed: {err}")))?;
@@ -365,84 +397,96 @@ pub async fn train_faces(
     Ok(Json(body))
 }
 
+const DOOR_UNLOCK_PULSE_TTL_SECS: u64 = 15;
+
+#[derive(Debug, Serialize, Deserialize)]
+struct DoorUnlockPulse {
+    reason: String,
+    booking_id: Option<i32>,
+    actor_id: Option<String>,
+}
+
+fn door_unlock_key(room_id: i32) -> String {
+    format!("aria:unlock:{room_id}")
+}
+
+/// Write a short-lived one-time door unlock pulse in Valkey (consumed atomically via `GETDEL`).
+pub async fn set_door_unlock_pulse(
+    valkey: &redis::Client,
+    room_id: i32,
+    reason: &str,
+    booking_id: Option<i32>,
+    actor_id: Option<String>,
+) -> Result<(), AppError> {
+    let payload = serde_json::to_string(&DoorUnlockPulse {
+        reason: reason.to_string(),
+        booking_id,
+        actor_id,
+    })
+    .map_err(|e| AppError::Internal(format!("serialize door unlock pulse: {e}")))?;
+
+    let mut conn = valkey
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
+
+    redis::cmd("SET")
+        .arg(door_unlock_key(room_id))
+        .arg(payload)
+        .arg("EX")
+        .arg(DOOR_UNLOCK_PULSE_TTL_SECS)
+        .query_async::<()>(&mut conn)
+        .await
+        .map_err(|e| AppError::Internal(format!("valkey set door unlock pulse: {e}")))?;
+
+    Ok(())
+}
+
 #[derive(Debug, Serialize)]
 pub struct DoorStatusResponse {
     pub room_id: i32,
     pub unlock: bool,
-    pub reason: &'static str,
+    pub reason: String,
     pub booking_id: Option<i32>,
     pub actor_id: Option<String>,
 }
 
-/// Pure-HTTP door status endpoint for Raspberry Pi / simulator polling (replaces Redis `token_validated:*`).
+/// Pure-HTTP door status endpoint for Raspberry Pi / simulator polling.
+/// Atomically consumes a short-lived one-time unlock pulse from Valkey via `GETDEL`.
 pub async fn get_door_status(
     State(state): State<AppState>,
-    _device: DeviceAuth,
+    device: DeviceAuth,
     Path(room_id): Path<i32>,
 ) -> Result<Json<DoorStatusResponse>, AppError> {
-    let now = now_myt();
-    let recent_cutoff = now - ChronoDuration::seconds(30);
+    device.ensure_room(room_id)?;
+    let mut conn = state
+        .valkey
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
 
-    let room_hit: Option<(i32, Option<String>, Option<String>)> = sqlx::query_as(
-        r#"
-        SELECT "RBookID", "StudID", "StaffID"
-        FROM roombookings
-        WHERE "RoomID" = $1
-          AND "RBookStatus" = 'Ongoing'::booking_status
-          AND "Start" <= $2 AND "End" > $2
-          AND (qr_token_redeemed_at IS NULL OR qr_token_redeemed_at >= $3)
-        ORDER BY "Start" DESC
-        LIMIT 1
-        "#,
-    )
-    .bind(room_id)
-    .bind(now)
-    .bind(recent_cutoff)
-    .fetch_optional(&state.db)
-    .await?;
+    let raw: Option<String> = redis::cmd("GETDEL")
+        .arg(door_unlock_key(room_id))
+        .query_async(&mut conn)
+        .await
+        .map_err(|e| AppError::Internal(format!("valkey getdel door unlock pulse: {e}")))?;
 
-    if let Some((booking_id, stud_id, staff_id)) = room_hit {
+    if let Some(json_str) = raw
+        && let Ok(pulse) = serde_json::from_str::<DoorUnlockPulse>(&json_str)
+    {
         return Ok(Json(DoorStatusResponse {
             room_id,
             unlock: true,
-            reason: "ongoing_room_booking",
-            booking_id: Some(booking_id),
-            actor_id: stud_id.or(staff_id),
-        }));
-    }
-
-    let event_hit: Option<(i32, Option<String>, Option<String>)> = sqlx::query_as(
-        r#"
-        SELECT "EBookID", "StudID", "StaffID"
-        FROM eventbookings
-        WHERE "RoomID" = $1
-          AND "EbookStatus" = 'Ongoing'::booking_status
-          AND "Start" <= $2 AND "End" > $2
-          AND (qr_token_redeemed_at IS NULL OR qr_token_redeemed_at >= $3)
-        ORDER BY "Start" DESC
-        LIMIT 1
-        "#,
-    )
-    .bind(room_id)
-    .bind(now)
-    .bind(recent_cutoff)
-    .fetch_optional(&state.db)
-    .await?;
-
-    if let Some((booking_id, stud_id, staff_id)) = event_hit {
-        return Ok(Json(DoorStatusResponse {
-            room_id,
-            unlock: true,
-            reason: "ongoing_event_booking",
-            booking_id: Some(booking_id),
-            actor_id: stud_id.or(staff_id),
+            reason: pulse.reason,
+            booking_id: pulse.booking_id,
+            actor_id: pulse.actor_id,
         }));
     }
 
     Ok(Json(DoorStatusResponse {
         room_id,
         unlock: false,
-        reason: "no_active_unlock",
+        reason: "no_active_unlock".to_string(),
         booking_id: None,
         actor_id: None,
     }))
