@@ -7,7 +7,7 @@ use aria_rust::{
     observability::init_tracing,
     state::AppState,
 };
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::{net::TcpListener, sync::watch};
 
 async fn shutdown_signal(shutdown_tx: watch::Sender<bool>) {
@@ -43,10 +43,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = AppConfig::from_env()?;
     init_tracing(cfg.otel_endpoint.as_deref());
 
+    let pg_opts = cfg
+        .database_url
+        .parse::<PgConnectOptions>()?
+        .statement_cache_capacity(0);
     let db = PgPoolOptions::new()
         .max_connections(10)
         .acquire_timeout(Duration::from_secs(5))
-        .connect_lazy(&cfg.database_url)?;
+        .connect_lazy_with(pg_opts);
 
     let valkey = redis::Client::open(cfg.valkey_url.as_str())?;
     let state = AppState::from_config(db, valkey, cfg.clone());
