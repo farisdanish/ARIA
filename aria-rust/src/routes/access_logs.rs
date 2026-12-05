@@ -8,10 +8,10 @@ use serde_json::json;
 
 use crate::{
     domain::access_log::{
-        CreateAccessLogInput, RoomAccessLog, create_access_log, list_access_logs,
+        CreateAccessLogInput, RoomAccessLog, create_access_log_idempotent, list_access_logs,
     },
     error::AppError,
-    jobs::queue::{DEFAULT_IDEMPOTENCY_TTL_SECS, JobPayload, claim_idempotency_key, enqueue_job},
+    jobs::queue::{JobPayload, enqueue_job},
     middleware::auth::{AdminUser, DeviceAuth},
     state::AppState,
 };
@@ -22,25 +22,19 @@ pub async fn create_log(
     headers: HeaderMap,
     Json(payload): Json<CreateAccessLogInput>,
 ) -> Result<Response, AppError> {
-    if let Some(idemp_val) = headers
+    let idemp_val = headers
         .get("Idempotency-Key")
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
-        .filter(|v| !v.is_empty())
-    {
-        let key = format!("aria:idemp:accesslog:{idemp_val}");
-        let claimed =
-            claim_idempotency_key(&state.valkey, &key, DEFAULT_IDEMPOTENCY_TTL_SECS).await?;
-        if !claimed {
-            return Ok((
-                StatusCode::OK,
-                Json(json!({ "status": "duplicate", "idempotency_key": idemp_val })),
-            )
-                .into_response());
-        }
-    }
+        .filter(|v| !v.is_empty());
 
-    let log = create_access_log(&state.db, payload).await?;
+    let Some(log) = create_access_log_idempotent(&state.db, payload, idemp_val).await? else {
+        return Ok((
+            StatusCode::OK,
+            Json(json!({ "status": "duplicate", "idempotency_key": idemp_val.unwrap_or("") })),
+        )
+            .into_response());
+    };
 
     let actor_id = log.stud_id.clone().or_else(|| log.staff_id.clone());
     let job = JobPayload::AccessEventNotify {

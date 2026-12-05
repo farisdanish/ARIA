@@ -45,6 +45,8 @@ pub struct RedeemedQrResult {
     pub room_id: i32,
     pub status: BookingStatus,
     pub redeemed_at: NaiveDateTime,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actor_id: Option<String>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -158,7 +160,7 @@ pub async fn issue_qr_token(
     tx.commit().await?;
 
     let payload = format!(
-        "/checkin/qr?token={token}&booking_id={booking_id}&type={}",
+        "/checkin/qr#token={token}&booking_id={booking_id}&type={}",
         booking_type.as_str()
     );
 
@@ -284,6 +286,19 @@ pub async fn redeem_qr_token(
         }
     }
 
+    sqlx::query(
+        r#"
+        INSERT INTO roomaccesslog ("RoomID", "StudID", "StaffID", "Status", "Timestamp")
+        VALUES ($1, $2, $3, 1, $4)
+        "#,
+    )
+    .bind(row.room_id)
+    .bind(&row.stud_id)
+    .bind(&row.staff_id)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
+
     tx.commit().await?;
 
     Ok(RedeemedQrResult {
@@ -292,5 +307,6 @@ pub async fn redeem_qr_token(
         room_id: row.room_id,
         status: BookingStatus::Ongoing,
         redeemed_at: now,
+        actor_id: row.stud_id.or(row.staff_id),
     })
 }

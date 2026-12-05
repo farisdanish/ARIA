@@ -6,6 +6,7 @@ use crate::{
     domain::qr::{BookingType, IssuedQrToken, RedeemedQrResult, issue_qr_token, redeem_qr_token},
     error::AppError,
     middleware::auth::{AuthUser, SessionOrDevice},
+    routes::device::set_door_unlock_pulse,
     state::AppState,
 };
 
@@ -57,5 +58,23 @@ pub async fn redeem(
         now_myt(),
     )
     .await?;
+
+    if let Err(err) = set_door_unlock_pulse(
+        &state.valkey,
+        result.room_id,
+        "qr_redeemed",
+        Some(result.booking_id),
+        result.actor_id.clone(),
+    )
+    .await
+    {
+        tracing::error!(
+            error = %err,
+            room_id = result.room_id,
+            booking_id = result.booking_id,
+            "Failed to write one-time door unlock pulse after QR redemption"
+        );
+    }
+
     Ok((StatusCode::OK, Json(result)))
 }
