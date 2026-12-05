@@ -17,6 +17,9 @@ aria.placeholder.com {
 	}
 
 	log {
-		output file /var/log/caddy/aria.log
+		output file /var/log/caddy/aria.log {
+			roll_size 10mb
+			roll_keep 5
+		}
 	}
 }

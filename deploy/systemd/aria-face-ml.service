@@ -1,0 +1,21 @@
+[Unit]
+Description=ARIA Isolated Python Face Recognition ML Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aria
+Group=aria
+WorkingDirectory=/opt/aria/python-services/face-recognition
+EnvironmentFile=-/etc/aria/aria-face-ml.env
+ExecStart=/opt/aria/python-services/face-recognition/.venv/bin/gunicorn --bind 127.0.0.1:8002 --workers 1 --threads 2 --timeout 120 app:app
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aria/aria-app/instance /opt/aria/aria-app/website/static/MalaysianFacesDB
+
+[Install]
+WantedBy=multi-user.target
