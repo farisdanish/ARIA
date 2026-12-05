@@ -96,9 +96,27 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Apply Alembic migrations to test PostgreSQL
+        working-directory: aria-app
+        env:
+          DATABASE_URL: postgresql://aria:aria@127.0.0.1:5432/aria_test
+          REDIS_URL: redis://127.0.0.1:6379/0
+          SECRET_KEY: ci-test-secret
+          FLASK_SKIP_BACKGROUND_THREADS: "1"
+          AUTO_CREATE_DB: "false"
+        run: |
+          pip install --upgrade pip --quiet
+          pip install -r requirements.txt --quiet
+          flask db upgrade
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: aria-rust
       - name: Check Rust formatting
         working-directory: aria-rust
         run: cargo fmt --check
@@ -113,7 +131,7 @@ jobs:
           VALKEY_URL: redis://127.0.0.1:6379/0
         run: |
           set -o pipefail
-          cargo test --locked -- --nocapture | tee /tmp/rust-test.log
+          cargo test --locked -- --test-threads=1 --nocapture | tee /tmp/rust-test.log
           if grep -q "SKIPPING:" /tmp/rust-test.log; then
             echo "ERROR: One or more live Postgres/Valkey Rust tests were skipped!"
             exit 1
