@@ -7,16 +7,19 @@ aria.placeholder.com {
 		-Server
 	}
 
-	# Serve Flask static assets from disk (same layout as website/static/).
+	# Serve static assets from aria-rust static root.
 	handle /static/* {
-		root * /home/aria/ARIA/aria-app/website
+		root * /home/aria/ARIA/aria-rust
 		file_server
 	}
 	handle {
-		reverse_proxy 127.0.0.1:8000
+		reverse_proxy 127.0.0.1:8001
 	}
 
 	log {
-		output file /var/log/caddy/aria.log
+		output file /var/log/caddy/aria.log {
+			roll_size 10mb
+			roll_keep 5
+		}
 	}
 }

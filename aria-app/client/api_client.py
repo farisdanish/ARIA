@@ -115,3 +115,30 @@ class APIClient:
         }
         
         return self._post('accesslogs', data)
+
+    def post_access_event(
+        self,
+        event_id: str,
+        room_id: int,
+        stud_id: str | None = None,
+        staff_id: str | None = None,
+        status: int = 1,
+        timestamp: str | None = None,
+    ) -> bool:
+        """Submit an idempotent device access event over authenticated HTTP."""
+        if timestamp is None:
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        data = {
+            'event_id': event_id,
+            'RoomID': room_id,
+            'StudID': stud_id,
+            'StaffID': staff_id,
+            'Status': status,
+            'Timestamp': timestamp,
+        }
+        return self._post('device/access-events', data)
+
+    def get_door_status(self, room_id: int) -> dict | None:
+        """Poll pure-HTTP door unlock status for a room."""
+        return self._get(f'device/rooms/{room_id}/door-status')
