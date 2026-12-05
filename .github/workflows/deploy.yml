@@ -54,14 +54,18 @@ jobs:
             if [ -f /home/aria/ARIA/deploy/systemd/aria-face-ml.service ]; then
               sudo cp /home/aria/ARIA/deploy/systemd/aria-face-ml.service /etc/systemd/system/aria-face-ml.service
             fi
+            export PATH="$HOME/.cargo/bin:$PATH"
             if [ -d /home/aria/ARIA/aria-rust ] && command -v cargo >/dev/null 2>&1; then
               (cd /home/aria/ARIA/aria-rust && cargo build --release)
+              sudo install -m 0755 /home/aria/ARIA/aria-rust/target/release/aria-rust /usr/local/bin/aria-rust
             fi
             sudo systemctl daemon-reload
-            sudo systemctl restart aria
             if systemctl is-enabled aria-rust >/dev/null 2>&1; then
+              sudo systemctl stop aria || true
               sudo systemctl restart aria-rust
-            fi
-            if systemctl is-enabled aria-face-ml >/dev/null 2>&1; then
-              sudo systemctl restart aria-face-ml
+              if systemctl is-enabled aria-face-ml >/dev/null 2>&1; then
+                sudo systemctl restart aria-face-ml
+              fi
+            else
+              sudo systemctl restart aria
             fi
