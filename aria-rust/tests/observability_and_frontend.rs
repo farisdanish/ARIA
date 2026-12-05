@@ -34,6 +34,27 @@ async fn metrics_endpoint_exposes_prometheus_http_counters() {
         .await
         .unwrap();
     assert_eq!(live_resp.status(), StatusCode::OK);
+    assert_eq!(
+        live_resp
+            .headers()
+            .get("x-content-type-options")
+            .and_then(|v| v.to_str().ok()),
+        Some("nosniff")
+    );
+    assert_eq!(
+        live_resp
+            .headers()
+            .get("x-frame-options")
+            .and_then(|v| v.to_str().ok()),
+        Some("SAMEORIGIN")
+    );
+    assert_eq!(
+        live_resp
+            .headers()
+            .get("referrer-policy")
+            .and_then(|v| v.to_str().ok()),
+        Some("strict-origin-when-cross-origin")
+    );
 
     let metrics_resp = app
         .oneshot(

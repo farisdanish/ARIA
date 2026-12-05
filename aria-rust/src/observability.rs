@@ -129,6 +129,21 @@ pub async fn track_http_metrics(
     response
 }
 
+pub async fn attach_security_headers(req: Request, next: Next) -> Response {
+    let mut response = next.run(req).await;
+    let headers = response.headers_mut();
+    headers
+        .entry(header::X_CONTENT_TYPE_OPTIONS)
+        .or_insert_with(|| HeaderValue::from_static("nosniff"));
+    headers
+        .entry(header::X_FRAME_OPTIONS)
+        .or_insert_with(|| HeaderValue::from_static("SAMEORIGIN"));
+    headers
+        .entry(header::REFERRER_POLICY)
+        .or_insert_with(|| HeaderValue::from_static("strict-origin-when-cross-origin"));
+    response
+}
+
 pub async fn metrics_handler(State(state): State<AppState>) -> impl IntoResponse {
     let body = state.metrics.encode_metrics();
     (

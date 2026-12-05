@@ -1,5 +1,17 @@
 use std::env;
 
+use chrono::{FixedOffset, NaiveDateTime, Utc};
+
+/// Malaysia Time (UTC+8, Asia/Kuala_Lumpur).
+pub const APP_TZ_OFFSET_SECS: i32 = 8 * 3600;
+
+/// Return the current wall-clock timestamp in Malaysia Time (UTC+8).
+pub fn now_myt() -> NaiveDateTime {
+    let offset =
+        FixedOffset::east_opt(APP_TZ_OFFSET_SECS).expect("UTC+8 fixed offset is always valid");
+    Utc::now().with_timezone(&offset).naive_local()
+}
+
 #[derive(Debug, Clone)]
 pub struct AppConfig {
     pub host: String,
@@ -20,7 +32,9 @@ pub struct AppConfig {
     pub smtp_from: String,
     pub flask_upstream_url: Option<String>,
     pub static_dir: String,
+    pub templates_dir: String,
     pub skip_background_workers: bool,
+    pub rate_limit_enabled: bool,
     pub otel_endpoint: Option<String>,
 }
 
@@ -45,8 +59,10 @@ impl Default for AppConfig {
             smtp_pass: None,
             smtp_from: "noreply@aria.local".to_string(),
             flask_upstream_url: None,
-            static_dir: "../aria-app/website/static".to_string(),
+            static_dir: "./static".to_string(),
+            templates_dir: "./templates".to_string(),
             skip_background_workers: false,
+            rate_limit_enabled: false,
             otel_endpoint: None,
         }
     }
@@ -101,11 +117,14 @@ impl AppConfig {
         let smtp_from = env::var("SMTP_FROM").unwrap_or_else(|_| "noreply@aria.local".to_string());
 
         let flask_upstream_url = non_empty_env("FLASK_UPSTREAM_URL");
-        let static_dir =
-            env::var("STATIC_DIR").unwrap_or_else(|_| "../aria-app/website/static".to_string());
+        let static_dir = env::var("STATIC_DIR").unwrap_or_else(|_| "./static".to_string());
+        let templates_dir = env::var("TEMPLATES_DIR").unwrap_or_else(|_| "./templates".to_string());
         let skip_background_workers = env::var("SKIP_BACKGROUND_WORKERS")
             .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
             .unwrap_or(false);
+        let rate_limit_enabled = env::var("RATE_LIMIT_ENABLED")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+            .unwrap_or(true);
         let otel_endpoint = non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT");
 
         Ok(Self {
@@ -127,12 +146,28 @@ impl AppConfig {
             smtp_from,
             flask_upstream_url,
             static_dir,
+            templates_dir,
             skip_background_workers,
+            rate_limit_enabled,
             otel_endpoint,
         })
     }
 
     pub fn bind_addr(&self) -> String {
         format!("{}:{}", self.host, self.port)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn now_myt_is_utc_plus_eight_hours() {
+        let diff_mins = (now_myt() - Utc::now().naive_utc()).num_minutes();
+        assert!(
+            (479..=481).contains(&diff_mins),
+            "expected UTC+8 (~480m), got {diff_mins}m"
+        );
     }
 }

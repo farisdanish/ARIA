@@ -108,9 +108,16 @@ jobs:
       - name: Run Rust tests
         working-directory: aria-rust
         env:
+          TZ: Asia/Kuala_Lumpur
           TEST_DATABASE_URL: postgresql://aria:aria@127.0.0.1:5432/aria_test
           VALKEY_URL: redis://127.0.0.1:6379/0
-        run: cargo test --locked
+        run: |
+          set -o pipefail
+          cargo test --locked -- --nocapture | tee /tmp/rust-test.log
+          if grep -q "SKIPPING:" /tmp/rust-test.log; then
+            echo "ERROR: One or more live Postgres/Valkey Rust tests were skipped!"
+            exit 1
+          fi
 
   # ─────────────────────────────────────────
   # 3. E2E SMOKE TESTS (Playwright)

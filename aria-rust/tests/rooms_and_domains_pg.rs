@@ -1,19 +1,21 @@
 use std::env;
 
-use aria_rust::domain::{
-    access_log::{CreateAccessLogInput, create_access_log, list_access_logs},
-    auth::{AccountStatus, AuthenticatedUser, UserRole},
-    room::{
-        CreateRoomInput, RoomStatus, UpdateRoomInput, create_room, delete_room,
-        list_rooms_with_status, update_room,
-    },
-    supporting::{
-        CreateAnnouncementInput, CreateDemoVisitLogInput, CreateFeedbackInput, CreateReportInput,
-        create_announcement, create_demo_visit_log, create_feedback, create_report,
-        list_announcements, list_demo_visit_logs, list_feedback, list_reports,
+use aria_rust::{
+    config::now_myt,
+    domain::{
+        access_log::{CreateAccessLogInput, create_access_log, list_access_logs},
+        auth::{AccountStatus, AuthenticatedUser, UserRole},
+        room::{
+            CreateRoomInput, RoomStatus, UpdateRoomInput, create_room, delete_room,
+            list_rooms_with_status, update_room,
+        },
+        supporting::{
+            CreateAnnouncementInput, CreateDemoVisitLogInput, CreateFeedbackInput,
+            CreateReportInput, create_announcement, create_demo_visit_log, create_feedback,
+            create_report, list_announcements, list_demo_visit_logs, list_feedback, list_reports,
+        },
     },
 };
-use chrono::Utc;
 use sqlx::PgPool;
 
 async fn connect_test_pg() -> Option<PgPool> {
@@ -85,7 +87,7 @@ async fn rooms_crud_and_supporting_domains_round_trip() {
     .expect("update room");
     assert_eq!(updated.room_status, RoomStatus::Maintenance);
 
-    let live_rooms = list_rooms_with_status(&pool, Some("Lab"), Utc::now().naive_utc())
+    let live_rooms = list_rooms_with_status(&pool, Some("Lab"), now_myt())
         .await
         .expect("list rooms with status");
     assert!(

@@ -67,3 +67,23 @@ def test_oversized_payload_rejected_with_413():
     oversized = "A" * (6 * 1024 * 1024)
     resp = client.post("/ml/recognize", json={"image": oversized})
     assert resp.status_code == 413
+
+
+def test_verify_embedding_cosine_similarity_match_and_mismatch():
+    client = create_ml_app(StubEngine()).test_client()
+    b64 = base64.b64encode(b"fake-jpeg-bytes").decode("ascii")
+
+    match_resp = client.post(
+        "/ml/verify-embedding",
+        json={"image": b64, "stored_embeddings": [[0.1] * 512], "threshold": 0.9},
+    )
+    assert match_resp.status_code == 200
+    assert match_resp.get_json()["matched"] is True
+    assert match_resp.get_json()["confidence"] >= 0.99
+
+    mismatch_resp = client.post(
+        "/ml/verify-embedding",
+        json={"image": b64, "stored_embeddings": [[-0.1] * 512], "threshold": 0.5},
+    )
+    assert mismatch_resp.status_code == 200
+    assert mismatch_resp.get_json()["matched"] is False

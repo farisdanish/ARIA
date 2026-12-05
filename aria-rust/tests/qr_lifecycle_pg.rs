@@ -1,11 +1,14 @@
 use std::env;
 
-use aria_rust::domain::{
-    auth::{AccountStatus, AuthenticatedUser, UserRole},
-    booking::{BookingStatus, CreateRoomBookingInput, create_room_booking},
-    qr::{BookingType, issue_qr_token, redeem_qr_token},
+use aria_rust::{
+    config::now_myt,
+    domain::{
+        auth::{AccountStatus, AuthenticatedUser, UserRole},
+        booking::{BookingStatus, CreateRoomBookingInput, create_room_booking},
+        qr::{BookingType, issue_qr_token, redeem_qr_token},
+    },
 };
-use chrono::{Duration, Utc};
+use chrono::Duration;
 use sqlx::PgPool;
 use tokio::task::JoinSet;
 
@@ -56,7 +59,7 @@ async fn qr_redemption_race_allows_only_one_winner() {
         .await
         .expect("clean roombookings");
 
-    let now = Utc::now().naive_utc();
+    let now = now_myt();
     let booking = create_room_booking(
         &pool,
         CreateRoomBookingInput {

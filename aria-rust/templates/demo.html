@@ -1,0 +1,791 @@
+{% extends "base.html" %}
+{% block title %}ARIA Face Demo{% endblock %}
+
+{% block content %}
+<!-- Demo Header Bar (Slim, fits in single view on 1080p) -->
+<div class="rounded-xl bg-gradient-to-r from-blue-50/70 via-slate-50/40 to-white border border-slate-200/80 px-3.5 py-2 mb-3 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+  <div class="flex items-center gap-2">
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100/90 text-blue-800 text-[10px] font-bold uppercase tracking-wider">
+      <i class="fa fa-camera text-[9px]"></i> Live Prototype
+    </span>
+    <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">ARIA Public Face Demo</h1>
+  </div>
+  <p class="text-[11px] text-slate-500 max-w-md text-right hidden sm:block">
+    Temporary guest pass for public biometric matching. No photos stored.
+  </p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+  <!-- PRIMARY CAMERA & ACTION WORKSPACE (Full-width on mobile, 8 cols on desktop) -->
+  <div class="lg:col-span-8 space-y-3">
+
+    <!-- Primary Camera Stage Card -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      
+      <!-- 🌟 PROMINENT TOP GUIDANCE & STATUS BAR (Full width text on mobile, single row on desktop) -->
+      <div id="guidance-banner" class="p-3 sm:px-4 sm:py-2.5 bg-blue-50/90 border-b border-blue-100/80 transition-colors duration-300">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          
+          <!-- Guidance Message (Full width on mobile) -->
+          <div class="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+            <div id="guidance-icon-box" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs transition-colors duration-300 mt-0.5 sm:mt-0">
+              <i id="guidance-icon" class="fa fa-info text-xs"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div id="guidance-title" class="text-xs sm:text-sm font-bold text-blue-950 tracking-tight leading-tight">
+                Ready to Start Demo
+              </div>
+              <div id="guidance-text" class="text-[11px] sm:text-xs text-blue-800/90 leading-tight mt-0.5">
+                Click "Start Demo Session" below to generate a temporary guest pass.
+              </div>
+            </div>
+          </div>
+          
+          <!-- Status & Expiry Badges (Neat row) -->
+          <div class="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 pt-1 sm:pt-0 border-t border-blue-100/50 sm:border-0">
+            <!-- Session Countdown Pill -->
+            <div id="expiry-pill" class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/90 border border-blue-200/80 text-[10px] font-mono text-slate-700 shadow-2xs">
+              <i class="fa fa-clock-o text-slate-400 text-[10px]"></i>
+              <span id="countdown-text">No session</span>
+            </div>
+            <!-- State Badge -->
+            <span id="state-pill" class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase tracking-wider border border-blue-200/60">
+              {{ demo_state|replace('_', ' ')|title }}
+            </span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 📷 100% UNCLUTTERED LIVE CAMERA VIEWPORT (4:3 mobile, 16:9 desktop with max-height for 1080p fit) -->
+      <div class="relative bg-slate-950 aspect-[4/3] sm:aspect-video max-h-[300px] sm:max-h-[340px] w-full overflow-hidden flex items-center justify-center">
+        <!-- Live Video Stream -->
+        <video id="webcam" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        
+        <!-- Shutter Flash Effect Overlay -->
+        <div id="shutter-flash" class="absolute inset-0 bg-white pointer-events-none opacity-0 transition-opacity duration-150 z-30"></div>
+
+        <!-- Subtle Biometric Face Reticle Alignment Guide (Clean dashed oval, no floating text) -->
+        <div id="face-reticle" class="absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity duration-500 opacity-0 z-10">
+          <div class="w-36 h-48 sm:w-44 sm:h-56 rounded-[45%] border-2 border-dashed border-white/40 shadow-[0_0_20px_rgba(255,255,255,0.15)]"></div>
+        </div>
+      </div>
+
+      <!-- Hidden canvas for capturing video frames -->
+      <canvas id="capture-canvas" class="hidden"></canvas>
+
+      <!-- 🎮 INTEGRATED SUB-CAMERA CONTROLS DOCK -->
+      <div class="p-3 sm:p-3.5 bg-slate-50/90 border-t border-slate-200/80 space-y-2.5">
+        
+        <!-- Segmented 5-Step Progress Indicators -->
+        <div class="flex items-center justify-between gap-3 bg-white p-2 sm:p-2.5 rounded-lg border border-slate-200/70 shadow-2xs">
+          <div class="space-y-0.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Sample Progress</div>
+            <div id="sample-count" class="text-xs text-slate-800 font-medium font-mono">
+              {{ demo_sample_count }}/{{ demo_required_samples }} captured
+            </div>
+          </div>
+          
+          <!-- 5-Dot Segmented Badges -->
+          <div id="segmented-dots" class="flex items-center gap-1.5">
+            {% for i in range(1, 6) %}
+            <div id="dot-step-{{ i }}"
+                 class="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 {{ 'bg-blue-600 text-white shadow-xs' if i <= demo_sample_count else 'bg-slate-100 text-slate-400 border border-slate-200' }}">
+              {{ '<i class="fa fa-check text-[9px]"></i>'|safe if i <= demo_sample_count else i }}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Continuous Progress Line -->
+        <div class="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
+          <div id="sample-progress" class="bg-blue-600 h-1.5 rounded-full transition-all duration-300"
+               style="width: {{ (demo_sample_count / demo_required_samples * 100) if demo_required_samples else 0 }}%;"></div>
+        </div>
+
+        <!-- Action Buttons Bar -->
+        <div id="action-panel" class="space-y-1.5">
+          <!-- Button 1: Start Demo -->
+          <button id="start-demo-btn"
+                  class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm sm:text-base font-bold text-white bg-blue-700 hover:bg-blue-800 active:scale-[0.99] rounded-lg shadow-sm transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  {% if demo_state != 'no_session' and demo_state != 'expired' %}style="display:none;"{% endif %}>
+            <i class="fa fa-play text-xs"></i>
+            <span>Start Demo Session</span>
+          </button>
+
+          <!-- Button 2: Capture Next Sample (Primary Camera Shutter) -->
+          <button id="capture-btn"
+                  class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm sm:text-base font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.99] rounded-lg shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  {% if demo_state not in ('pending', 'enrolling') %}style="display:none;"{% endif %}>
+            <i class="fa fa-camera text-sm"></i>
+            <span>Capture Next Sample (1/5)</span>
+          </button>
+
+          <!-- Button 3: Complete Enrollment -->
+          <button id="complete-btn"
+                  class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm sm:text-base font-bold text-white bg-green-600 hover:bg-green-700 active:scale-[0.99] rounded-lg shadow-sm transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  style="display:none;">
+            <i class="fa fa-check text-sm"></i>
+            <span>Finish Enrollment</span>
+          </button>
+
+          <!-- Button 4: Test Recognition -->
+          <button id="recognize-btn"
+                  class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm sm:text-base font-bold text-white bg-teal-600 hover:bg-teal-700 active:scale-[0.99] rounded-lg shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  {% if demo_state != 'ready' %}style="display:none;"{% endif %}>
+            <i class="fa fa-user-check text-sm"></i>
+            <span>Test Face Recognition</span>
+          </button>
+
+          <!-- Auxiliary Button: Reset Session -->
+          <div class="flex items-center justify-between pt-0.5">
+            <div id="subtext" class="text-[11px] text-slate-500">
+              Session expires automatically. No photos retained.
+            </div>
+            <button id="reset-btn"
+                    class="inline-flex items-center gap-1 py-1 px-2.5 text-xs font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md transition-all cursor-pointer"
+                    {% if demo_state == 'no_session' %}style="display:none;"{% endif %}>
+              <i class="fa fa-refresh text-[10px]"></i>
+              <span>Reset Session</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Privacy & Logging Transparency Notice -->
+    <div class="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 flex items-start gap-3.5 text-xs text-slate-600 shadow-2xs">
+      <div class="w-8 h-8 rounded-xl bg-blue-100/90 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
+        <i class="fa fa-shield text-sm"></i>
+      </div>
+      <div class="space-y-1">
+        <div class="font-bold text-slate-900">Privacy & Logging Transparency</div>
+        <ul class="list-disc list-inside space-y-0.5 text-[11px] text-slate-600 leading-relaxed">
+          <li><strong>No photos stored:</strong> Camera snapshots are processed in memory to create your temporary test pass and automatically expire. No photos enter any permanent database.</li>
+          <li><strong>Activity logs:</strong> We only record developer activity timestamps and match scores for prototype testing (e.g. <code class="bg-blue-100/60 px-1 py-0.5 rounded text-blue-900 font-mono text-[10px]">[time] VISITOR guest-xxxx tested recognition: MATCHED 95.6%</code>).</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SECONDARY / SIDEBAR DETAILS (4 cols on desktop, flows below on mobile) -->
+  <div class="lg:col-span-4 space-y-4">
+    
+    <!-- How It Works Stepper Card -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+        <span>How It Works</span>
+        <span class="text-[10px] text-slate-400 font-normal">3 Simple Steps</span>
+      </h3>
+      <ol class="space-y-2 text-xs">
+        <li id="step-1-item" class="flex items-start gap-3 p-2.5 rounded-xl transition-all border border-transparent">
+          <span id="step-1-badge" class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 transition-colors">1</span>
+          <div>
+            <div class="font-bold text-slate-900" id="step-1-title">Start Session</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Get a temporary guest pass — no account or login needed.</div>
+          </div>
+        </li>
+        <li id="step-2-item" class="flex items-start gap-3 p-2.5 rounded-xl transition-all border border-transparent">
+          <span id="step-2-badge" class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 transition-colors">2</span>
+          <div>
+            <div class="font-bold text-slate-900" id="step-2-title">Take 5 Snapshots</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Capture 5 quick angles so ARIA can learn your face.</div>
+          </div>
+        </li>
+        <li id="step-3-item" class="flex items-start gap-3 p-2.5 rounded-xl transition-all border border-transparent">
+          <span id="step-3-badge" class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 transition-colors">3</span>
+          <div>
+            <div class="font-bold text-slate-900" id="step-3-title">Test Recognition</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Look at the camera to see if ARIA recognizes and lets you in!</div>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <!-- Technical Specs Card -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Biometric Specifications</h3>
+      
+      <div class="space-y-2.5 text-xs">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <span class="text-slate-500">Model Architecture</span>
+          <span class="font-semibold text-slate-800">Inception-ResNet-v1 (FaceNet)</span>
+        </div>
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <span class="text-slate-500">Embedding Vector</span>
+          <span class="font-mono text-slate-800 font-medium">512-Dimensional</span>
+        </div>
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <span class="text-slate-500">Match Metric</span>
+          <span class="font-semibold text-slate-800">Cosine Distance</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500">Session Expiry Time</span>
+          <span id="expiry-text" class="font-mono text-[11px] text-slate-700 font-medium">
+            {% if demo_guest and demo_guest.ExpiresAt %}
+              {{ demo_guest.ExpiresAt.isoformat() }}
+            {% else %}
+              12h from creation
+            {% endif %}
+          </span>
+        </div>
+      </div>
+
+      <div class="pt-2 flex flex-wrap gap-1.5">
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+          FaceNet embeddings
+        </span>
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-100">
+          No production training
+        </span>
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+          Temporary in-memory
+        </span>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block custom_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const state = {
+        demoState: {{ demo_state|tojson }},
+        sampleCount: {{ demo_sample_count|tojson }},
+        required: {{ demo_required_samples|tojson }},
+        frameIntervalMs: {{ demo_frame_interval_ms|tojson }},
+        expiresAt: {{ (demo_guest.ExpiresAt.isoformat() if demo_guest and demo_guest.ExpiresAt else None)|tojson }},
+        pollTimer: null,
+        lastCaptureAt: 0,
+        streamReady: false,
+        isProcessing: false,
+    };
+
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("capture-canvas");
+    const statePill = document.getElementById("state-pill");
+    const sampleCount = document.getElementById("sample-count");
+    const sampleProgress = document.getElementById("sample-progress");
+    const expiryText = document.getElementById("expiry-text");
+    const countdownText = document.getElementById("countdown-text");
+    const startBtn = document.getElementById("start-demo-btn");
+    const captureBtn = document.getElementById("capture-btn");
+    const completeBtn = document.getElementById("complete-btn");
+    const recognizeBtn = document.getElementById("recognize-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const subtext = document.getElementById("subtext");
+    const guidanceBanner = document.getElementById("guidance-banner");
+    const guidanceIconBox = document.getElementById("guidance-icon-box");
+    const guidanceIcon = document.getElementById("guidance-icon");
+    const guidanceTitle = document.getElementById("guidance-title");
+    const guidanceText = document.getElementById("guidance-text");
+    const faceReticle = document.getElementById("face-reticle");
+    const shutterFlash = document.getElementById("shutter-flash");
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content");
+
+    function setGuidance(title, text, type = "primary", iconClass = "fa fa-info") {
+        const themeMap = {
+            primary: {
+                banner: "bg-blue-50/90 border-blue-100/80",
+                iconBox: "bg-blue-600 text-white",
+                title: "text-blue-950",
+                text: "text-blue-800/90"
+            },
+            indigo: {
+                banner: "bg-indigo-50/90 border-indigo-100/80",
+                iconBox: "bg-indigo-600 text-white",
+                title: "text-indigo-950",
+                text: "text-indigo-800/90"
+            },
+            success: {
+                banner: "bg-emerald-50/90 border-emerald-100/80",
+                iconBox: "bg-emerald-600 text-white",
+                title: "text-emerald-950",
+                text: "text-emerald-800/90"
+            },
+            warning: {
+                banner: "bg-amber-50/90 border-amber-200/80",
+                iconBox: "bg-amber-600 text-white",
+                title: "text-amber-950",
+                text: "text-amber-800/90"
+            },
+            danger: {
+                banner: "bg-red-50/90 border-red-100/80",
+                iconBox: "bg-red-600 text-white",
+                title: "text-red-950",
+                text: "text-red-800/90"
+            }
+        };
+
+        const theme = themeMap[type] || themeMap.primary;
+        guidanceBanner.className = `p-3 sm:px-4 sm:py-2.5 border-b transition-colors duration-300 ${theme.banner}`;
+        guidanceIconBox.className = `w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 shadow-xs transition-colors duration-300 mt-0.5 sm:mt-0 ${theme.iconBox}`;
+        guidanceIcon.className = iconClass;
+        guidanceTitle.className = `text-xs sm:text-sm font-bold tracking-tight leading-tight ${theme.title}`;
+        guidanceTitle.textContent = title;
+        guidanceText.className = `text-[11px] sm:text-xs mt-0.5 leading-tight ${theme.text}`;
+        guidanceText.textContent = text;
+    }
+
+    function triggerShutterFlash() {
+        if (!shutterFlash) return;
+        shutterFlash.classList.remove("opacity-0");
+        shutterFlash.classList.add("opacity-75");
+        window.setTimeout(() => {
+            shutterFlash.classList.remove("opacity-75");
+            shutterFlash.classList.add("opacity-0");
+        }, 120);
+    }
+
+    function updateSampleUI() {
+        sampleCount.textContent = `${state.sampleCount}/${state.required} snapshots captured`;
+        sampleProgress.style.width = `${Math.min(100, (state.sampleCount / state.required) * 100)}%`;
+
+        if (!state.isProcessing && captureBtn) {
+            captureBtn.innerHTML = `<i class="fa fa-camera text-sm"></i> <span>Capture Next Sample (${Math.min(state.sampleCount + 1, state.required)}/${state.required})</span>`;
+            captureBtn.disabled = false;
+        }
+
+        // Update 5-dot badges
+        for (let i = 1; i <= 5; i++) {
+            const dot = document.getElementById(`dot-step-${i}`);
+            if (!dot) continue;
+
+            if (i <= state.sampleCount) {
+                dot.className = "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 bg-blue-600 text-white shadow-xs scale-105";
+                dot.innerHTML = '<i class="fa fa-check text-[10px]"></i>';
+            } else if (i === state.sampleCount + 1 && (state.demoState === "pending" || state.demoState === "enrolling")) {
+                dot.className = "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 bg-blue-100 text-blue-700 border-2 border-blue-500 animate-pulse";
+                dot.textContent = i;
+            } else {
+                dot.className = "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 bg-slate-100 text-slate-400 border border-slate-200";
+                dot.textContent = i;
+            }
+        }
+    }
+
+    function updateExpiryUI() {
+        if (!state.expiresAt) {
+            expiryText.textContent = "12h from creation";
+            countdownText.textContent = "No active session";
+            return;
+        }
+        expiryText.textContent = new Date(state.expiresAt).toLocaleTimeString();
+        const remainingMs = new Date(state.expiresAt).getTime() - Date.now();
+        if (remainingMs <= 0) {
+            countdownText.textContent = "Expired";
+            return;
+        }
+        const hours = Math.floor(remainingMs / 3600000);
+        const minutes = Math.floor((remainingMs % 3600000) / 60000);
+        const seconds = Math.floor((remainingMs % 60000) / 1000);
+        countdownText.textContent = `${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    function updateStepper() {
+        const step1 = document.getElementById("step-1-item");
+        const step1Badge = document.getElementById("step-1-badge");
+        const step2 = document.getElementById("step-2-item");
+        const step2Badge = document.getElementById("step-2-badge");
+        const step3 = document.getElementById("step-3-item");
+        const step3Badge = document.getElementById("step-3-badge");
+
+        if (!step1 || !step2 || !step3) return;
+
+        const activeClass = "bg-blue-50 border-blue-200 text-blue-900";
+        const completeClass = "bg-emerald-50 border-emerald-200 text-emerald-900";
+        const inactiveClass = "bg-slate-50 border-transparent text-slate-600 opacity-60";
+
+        const badgeActive = "bg-blue-600 text-white shadow-xs";
+        const badgeComplete = "bg-emerald-600 text-white shadow-xs";
+        const badgeInactive = "bg-slate-200 text-slate-600";
+
+        if (state.demoState === "no_session" || state.demoState === "expired") {
+            step1.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${activeClass}`;
+            step1Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeActive}`;
+            step1Badge.innerHTML = "1";
+
+            step2.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${inactiveClass}`;
+            step2Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeInactive}`;
+            step2Badge.innerHTML = "2";
+
+            step3.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${inactiveClass}`;
+            step3Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeInactive}`;
+            step3Badge.innerHTML = "3";
+        } else if (state.demoState === "pending" || state.demoState === "enrolling") {
+            step1.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${completeClass}`;
+            step1Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeComplete}`;
+            step1Badge.innerHTML = '<i class="fa fa-check text-[10px]"></i>';
+
+            step2.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${activeClass}`;
+            step2Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeActive}`;
+            step2Badge.innerHTML = `${state.sampleCount || 0}`;
+
+            step3.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${inactiveClass}`;
+            step3Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeInactive}`;
+            step3Badge.innerHTML = "3";
+        } else if (state.demoState === "ready") {
+            step1.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${completeClass}`;
+            step1Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeComplete}`;
+            step1Badge.innerHTML = '<i class="fa fa-check text-[10px]"></i>';
+
+            step2.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${completeClass}`;
+            step2Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeComplete}`;
+            step2Badge.innerHTML = '<i class="fa fa-check text-[10px]"></i>';
+
+            step3.className = `flex items-start gap-3 p-2.5 rounded-xl transition-all border ${activeClass}`;
+            step3Badge.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${badgeActive}`;
+            step3Badge.innerHTML = "3";
+        }
+    }
+
+    function getEnrollingGuidance(sampleCount, required) {
+        switch (sampleCount) {
+            case 0:
+                return {
+                    title: "Align Face & Take Snapshot 1",
+                    text: "Look directly into the camera reticle and tap 'Capture Next Sample'.",
+                    icon: "fa fa-camera"
+                };
+            case 1:
+                return {
+                    title: "Snapshot 1 Saved! Next: Slight Left Angle",
+                    text: "Turn your head slightly to the left and tap 'Capture Next Sample'.",
+                    icon: "fa fa-arrow-left"
+                };
+            case 2:
+                return {
+                    title: "Snapshot 2 Saved! Next: Slight Right Angle",
+                    text: "Turn your head slightly to the right and tap 'Capture Next Sample'.",
+                    icon: "fa fa-arrow-right"
+                };
+            case 3:
+                return {
+                    title: "Snapshot 3 Saved! Next: Slight Tilt",
+                    text: "Tilt your head slightly up or down, then tap 'Capture Next Sample'.",
+                    icon: "fa fa-arrows-v"
+                };
+            case 4:
+                return {
+                    title: "Snapshot 4 Saved! Final Straight Angle",
+                    text: "Look straight into the reticle for your final snapshot.",
+                    icon: "fa fa-smile-o"
+                };
+            default:
+                return {
+                    title: "All 5 Snapshots Captured!",
+                    text: "Generating your temporary 512-d FaceNet embeddings on the server...",
+                    icon: "fa fa-cogs"
+                };
+        }
+    }
+
+    function renderState() {
+        statePill.textContent = state.demoState.replace('_', ' ');
+        startBtn.style.display = (state.demoState === "no_session" || state.demoState === "expired") ? "" : "none";
+        captureBtn.style.display = (state.demoState === "pending" || state.demoState === "enrolling") ? "" : "none";
+        completeBtn.style.display = (state.demoState === "enrolling" && state.sampleCount >= state.required) ? "" : "none";
+        recognizeBtn.style.display = (state.demoState === "ready") ? "" : "none";
+        resetBtn.style.display = (state.demoState === "no_session") ? "none" : "";
+
+        if (!state.isProcessing) {
+            startBtn.disabled = false;
+            startBtn.innerHTML = '<i class="fa fa-play text-xs"></i> <span>Start Demo Session</span>';
+            recognizeBtn.disabled = false;
+            recognizeBtn.innerHTML = '<i class="fa fa-user-check text-sm"></i> <span>Test Face Recognition</span>';
+            completeBtn.disabled = false;
+            completeBtn.innerHTML = '<i class="fa fa-check text-sm"></i> <span>Finish Enrollment</span>';
+            resetBtn.disabled = false;
+        }
+
+        if (state.demoState === "no_session") {
+            setGuidance("Ready to Start Demo", "Click 'Start Demo Session' below to generate a temporary guest pass.", "primary", "fa fa-play");
+            subtext.textContent = "Session expires automatically. No photos retained.";
+            if (faceReticle) faceReticle.classList.replace("opacity-100", "opacity-0");
+        } else if (state.demoState === "pending") {
+            const g = getEnrollingGuidance(0, state.required);
+            setGuidance(g.title, g.text, "primary", g.icon);
+            subtext.textContent = "Center face in reticle and tap capture once every 1.5s.";
+            if (faceReticle) faceReticle.classList.replace("opacity-0", "opacity-100");
+        } else if (state.demoState === "enrolling") {
+            const g = getEnrollingGuidance(state.sampleCount, state.required);
+            setGuidance(g.title, g.text, state.sampleCount >= state.required ? "success" : "indigo", g.icon);
+            subtext.textContent = "Multiple angles help ARIA match your face under varying lighting.";
+            if (faceReticle) faceReticle.classList.replace("opacity-0", "opacity-100");
+        } else if (state.demoState === "ready") {
+            setGuidance("Guest Profile Active!", "Look naturally into the camera and tap 'Test Face Recognition' to verify door access.", "success", "fa fa-user-check");
+            subtext.textContent = "Face the camera naturally to see if ARIA recognizes your guest pass.";
+            if (faceReticle) faceReticle.classList.replace("opacity-0", "opacity-100");
+        } else if (state.demoState === "expired") {
+            setGuidance("Session Expired", "Your temporary guest pass has expired. Start a new session to try again.", "warning", "fa fa-clock-o");
+            subtext.textContent = "Guest passes auto-expire and are removed automatically.";
+            if (faceReticle) faceReticle.classList.replace("opacity-100", "opacity-0");
+        }
+
+        updateSampleUI();
+        updateExpiryUI();
+        updateStepper();
+    }
+
+    async function ensureCamera() {
+        if (state.streamReady) return true;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setGuidance("Camera Not Supported", "This browser does not support webcam capture for the public demo.", "danger", "fa fa-exclamation-triangle");
+            return false;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: "user",
+                    width: { ideal: 640 },
+                    height: { ideal: 480 }
+                }
+            });
+            video.srcObject = stream;
+            await video.play();
+            state.streamReady = true;
+            if (faceReticle) faceReticle.classList.replace("opacity-0", "opacity-100");
+            return true;
+        } catch (error) {
+            setGuidance("Camera Access Required", "Please allow camera permissions in your browser settings and try again.", "danger", "fa fa-video-camera");
+            return false;
+        }
+    }
+
+    function captureFrameDataUrl() {
+        const context = canvas.getContext("2d");
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.72);
+    }
+
+    async function postJson(url, payload = {}) {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfToken
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json().catch(() => ({}));
+        return { response, data };
+    }
+
+    async function refreshStatus() {
+        const response = await fetch("/demo/status");
+        if (response.status === 401) {
+            state.demoState = "expired";
+            state.expiresAt = null;
+            renderState();
+            stopPolling();
+            return;
+        }
+        const data = await response.json();
+        state.demoState = data.status;
+        state.sampleCount = data.sample_count;
+        state.required = data.required;
+        state.expiresAt = data.expires_at;
+        renderState();
+        if (state.demoState !== "pending" && state.demoState !== "enrolling") {
+            stopPolling();
+        }
+    }
+
+    function startPolling() {
+        stopPolling();
+        state.pollTimer = window.setInterval(refreshStatus, 2000);
+    }
+
+    function stopPolling() {
+        if (state.pollTimer) {
+            window.clearInterval(state.pollTimer);
+            state.pollTimer = null;
+        }
+    }
+
+    async function startDemo() {
+        startBtn.disabled = true;
+        startBtn.innerHTML = '<i class="fa fa-spinner fa-spin text-xs"></i> <span>Creating Session...</span>';
+        setGuidance("Creating Guest Session...", "Allocating temporary biometric session...", "primary", "fa fa-spinner fa-spin");
+        const { response, data } = await postJson("/demo/session");
+
+        if (response.status === 429) {
+            startBtn.disabled = false;
+            startBtn.innerHTML = '<i class="fa fa-play text-xs"></i> <span>Start Demo Session</span>';
+            setGuidance("Rate Limit Exceeded", "You have started multiple demo sessions recently. Please wait a moment before trying again.", "warning", "fa fa-clock-o");
+            return;
+        }
+        if (response.status === 503) {
+            startBtn.disabled = false;
+            startBtn.innerHTML = '<i class="fa fa-play text-xs"></i> <span>Start Demo Session</span>';
+            setGuidance("Demo Capacity Reached", "All active demo sessions are currently in use. Please try again shortly.", "warning", "fa fa-users");
+            return;
+        }
+        if (!response.ok) {
+            startBtn.disabled = false;
+            startBtn.innerHTML = '<i class="fa fa-play text-xs"></i> <span>Start Demo Session</span>';
+            setGuidance("Could Not Start Demo", data.error || "Unable to create demo session. Please try again.", "danger", "fa fa-exclamation-circle");
+            return;
+        }
+        state.demoState = data.status;
+        state.sampleCount = 0;
+        state.required = {{ demo_required_samples|tojson }};
+        state.expiresAt = new Date(Date.now() + (data.expires_in_hours * 3600 * 1000)).toISOString();
+        renderState();
+        await ensureCamera();
+        startPolling();
+    }
+
+    async function captureSample() {
+        if (state.isProcessing) return;
+        const now = Date.now();
+        if (now - state.lastCaptureAt < state.frameIntervalMs) {
+            const remaining = Math.ceil((state.frameIntervalMs - (now - state.lastCaptureAt)) / 1000);
+            setGuidance("Please Wait", `Please wait ${remaining}s before capturing next snapshot.`, "warning", "fa fa-clock-o");
+            return;
+        }
+        if (!await ensureCamera()) return;
+        if (!video.videoWidth) {
+            setGuidance("Camera Warming Up", "Camera is initializing. Try again in a moment.", "warning", "fa fa-video-camera");
+            return;
+        }
+        state.isProcessing = true;
+        state.lastCaptureAt = now;
+        triggerShutterFlash();
+
+        // Immediately disable and change button text to processing
+        captureBtn.disabled = true;
+        captureBtn.innerHTML = `<i class="fa fa-spinner fa-spin text-sm"></i> <span>Processing Snapshot (${state.sampleCount + 1}/${state.required})...</span>`;
+        setGuidance("Processing Snapshot...", "Extracting 512-d biometric embeddings in memory...", "indigo", "fa fa-cog fa-spin");
+
+        const { response, data } = await postJson("/demo/register-frame", {
+            image: captureFrameDataUrl()
+        });
+
+        if (!response.ok) {
+            state.isProcessing = false;
+            setGuidance("Capture Notice", data.error || "Capture failed. Ensure face is clearly visible.", response.status === 429 ? "warning" : "danger", "fa fa-exclamation-triangle");
+            if (response.status === 429) {
+                state.sampleCount = state.required;
+                state.demoState = "enrolling";
+                renderState();
+            } else {
+                captureBtn.disabled = false;
+                captureBtn.innerHTML = `<i class="fa fa-camera text-sm"></i> <span>Retry Snapshot (${Math.min(state.sampleCount + 1, state.required)}/${state.required})</span>`;
+            }
+            return;
+        }
+
+        state.sampleCount = data.sample_count;
+        state.required = data.required;
+        state.demoState = "enrolling";
+
+        // Show brief cooldown timer on button before re-enabling
+        captureBtn.innerHTML = `<i class="fa fa-check text-sm"></i> <span>Saved! Next in ${(state.frameIntervalMs / 1000).toFixed(0)}s...</span>`;
+        window.setTimeout(() => {
+            state.isProcessing = false;
+            if (state.sampleCount < state.required) {
+                renderState();
+            }
+        }, state.frameIntervalMs);
+
+        renderState();
+        if (state.sampleCount >= state.required) {
+            await finishEnrollment();
+        }
+    }
+
+    async function finishEnrollment() {
+        state.isProcessing = true;
+        completeBtn.disabled = true;
+        completeBtn.innerHTML = '<i class="fa fa-spinner fa-spin text-sm"></i> <span>Finalizing Profile...</span>';
+        setGuidance("Finalizing Profile...", "Setting up your guest face profile on the server. Please wait a few seconds...", "primary", "fa fa-cog fa-spin");
+        const { response, data } = await postJson("/demo/register-complete");
+        state.isProcessing = false;
+        completeBtn.disabled = false;
+        completeBtn.innerHTML = '<i class="fa fa-check text-sm"></i> <span>Finish Enrollment</span>';
+
+        if (!response.ok) {
+            setGuidance("Setup Incomplete", data.error || "Could not complete enrollment.", "danger", "fa fa-exclamation-circle");
+            return;
+        }
+        state.demoState = data.status;
+        renderState();
+        stopPolling();
+    }
+
+    async function recognizeGuest() {
+        if (state.isProcessing) return;
+        if (!await ensureCamera()) return;
+        if (!video.videoWidth) {
+            setGuidance("Camera Warming Up", "Camera is initializing. Try again in a moment.", "warning", "fa fa-video-camera");
+            return;
+        }
+        state.isProcessing = true;
+        triggerShutterFlash();
+        recognizeBtn.disabled = true;
+        recognizeBtn.innerHTML = '<i class="fa fa-spinner fa-spin text-sm"></i> <span>Verifying Biometrics...</span>';
+        setGuidance("Verifying Face...", "Comparing live face embeddings against stored guest pass...", "indigo", "fa fa-search fa-spin");
+
+        const { response, data } = await postJson("/demo/recognize", {
+            image: captureFrameDataUrl()
+        });
+
+        window.setTimeout(() => {
+            state.isProcessing = false;
+            recognizeBtn.disabled = false;
+            recognizeBtn.innerHTML = '<i class="fa fa-user-check text-sm"></i> <span>Test Face Recognition</span>';
+        }, 1200);
+
+        if (!response.ok) {
+            setGuidance("Recognition Failed", data.error || "Recognition service error.", "danger", "fa fa-exclamation-circle");
+            return;
+        }
+        const confidencePct = `${(Number(data.confidence || 0) * 100).toFixed(1)}%`;
+        if (data.matched) {
+            setGuidance(`Access Granted! (${confidencePct} match)`, "ARIA recognized your temporary guest profile. Door unlocked!", "success", "fa fa-unlock");
+        } else {
+            setGuidance(`Access Denied (${confidencePct} match)`, "Face did not match with sufficient confidence. Ensure good lighting and look straight ahead.", "warning", "fa fa-lock");
+        }
+        window.setTimeout(() => renderState(), 4000);
+    }
+
+    async function resetDemo() {
+        resetBtn.disabled = true;
+        const { response } = await postJson("/demo/reset");
+        resetBtn.disabled = false;
+        if (!response.ok) {
+            setGuidance("Reset Error", "Could not reset the demo session.", "danger", "fa fa-exclamation-triangle");
+            return;
+        }
+        stopPolling();
+        state.demoState = "no_session";
+        state.sampleCount = 0;
+        state.expiresAt = null;
+        state.isProcessing = false;
+        renderState();
+    }
+
+    startBtn.addEventListener("click", startDemo);
+    captureBtn.addEventListener("click", captureSample);
+    completeBtn.addEventListener("click", finishEnrollment);
+    recognizeBtn.addEventListener("click", recognizeGuest);
+    resetBtn.addEventListener("click", resetDemo);
+
+    if (state.demoState !== "no_session" && state.demoState !== "expired") {
+        ensureCamera();
+    }
+    if (state.demoState === "pending" || state.demoState === "enrolling") {
+        startPolling();
+    }
+    renderState();
+    window.setInterval(updateExpiryUI, 1000);
+});
+</script>
+{% endblock %}

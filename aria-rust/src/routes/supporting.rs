@@ -1,11 +1,18 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
+use serde_json::{Value, json};
 
 use crate::{
     domain::supporting::{
         Announcement, CreateAnnouncementInput, CreateDemoVisitLogInput, CreateFeedbackInput,
-        CreateReportInput, DemoVisitLog, Feedback, Report, create_announcement,
-        create_demo_visit_log, create_feedback, create_report, list_announcements,
-        list_demo_visit_logs, list_feedback, list_reports,
+        CreateReportInput, DemoVisitLog, Feedback, Report, UpdateAnnouncementInput,
+        clear_demo_visit_logs, create_announcement, create_demo_visit_log, create_feedback,
+        create_report, delete_access_log, delete_announcement, delete_demo_visit_log,
+        delete_report, list_announcements, list_demo_visit_logs, list_feedback, list_reports,
+        update_announcement,
     },
     error::AppError,
     middleware::auth::{AdminUser, AuthUser, SessionOrDevice},
@@ -73,4 +80,58 @@ pub async fn post_demo_visit(
 ) -> Result<(StatusCode, Json<DemoVisitLog>), AppError> {
     let row = create_demo_visit_log(&state.db, payload).await?;
     Ok((StatusCode::CREATED, Json(row)))
+}
+
+pub async fn patch_announcement(
+    State(state): State<AppState>,
+    _admin: AdminUser,
+    Path(id): Path<i32>,
+    Json(payload): Json<UpdateAnnouncementInput>,
+) -> Result<Json<Announcement>, AppError> {
+    let row = update_announcement(&state.db, id, payload).await?;
+    Ok(Json(row))
+}
+
+pub async fn remove_announcement(
+    State(state): State<AppState>,
+    _admin: AdminUser,
+    Path(id): Path<i32>,
+) -> Result<StatusCode, AppError> {
+    delete_announcement(&state.db, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn remove_access_log(
+    State(state): State<AppState>,
+    _admin: AdminUser,
+    Path(id): Path<i32>,
+) -> Result<StatusCode, AppError> {
+    delete_access_log(&state.db, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn remove_report(
+    State(state): State<AppState>,
+    _admin: AdminUser,
+    Path(id): Path<i32>,
+) -> Result<StatusCode, AppError> {
+    delete_report(&state.db, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn remove_demo_visit(
+    State(state): State<AppState>,
+    _admin: AdminUser,
+    Path(id): Path<i32>,
+) -> Result<StatusCode, AppError> {
+    delete_demo_visit_log(&state.db, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn clear_demo_visits(
+    State(state): State<AppState>,
+    _admin: AdminUser,
+) -> Result<Json<Value>, AppError> {
+    let deleted = clear_demo_visit_logs(&state.db).await?;
+    Ok(Json(json!({ "deleted": deleted })))
 }

@@ -3,9 +3,11 @@ use std::{
     time::Duration,
 };
 
+use chrono::Duration as ChronoDuration;
 use tokio::sync::watch;
 
 use crate::{
+    config::now_myt,
     error::AppError,
     jobs::queue::{JobPayload, claim_idempotency_key, enqueue_job},
     state::AppState,
@@ -70,15 +72,20 @@ pub fn sanitize_and_delete_face_files(base_dir: &Path, face_img_field: &str) -> 
 
 /// Query upcoming room & event bookings starting within 10 minutes and deduplicate via Valkey.
 pub async fn check_upcoming_bookings_once(state: &AppState) -> Result<usize, AppError> {
+    let now = now_myt();
+    let window_end = now + ChronoDuration::minutes(10);
+
     let room_rows = sqlx::query_as::<_, UpcomingBookingRow>(
         r#"
         SELECT "RBookID" AS id, "RoomID" AS room_id
         FROM roombookings
         WHERE "RBookStatus" = 'Upcoming'::booking_status
-          AND "Start" >= NOW()
-          AND "Start" <= NOW() + INTERVAL '10 minutes'
+          AND "Start" >= $1
+          AND "Start" <= $2
         "#,
     )
+    .bind(now)
+    .bind(window_end)
     .fetch_all(&state.db)
     .await?;
 
@@ -87,10 +94,12 @@ pub async fn check_upcoming_bookings_once(state: &AppState) -> Result<usize, App
         SELECT "EBookID" AS id, "RoomID" AS room_id
         FROM eventbookings
         WHERE "EbookStatus" = 'Upcoming'::booking_status
-          AND "Start" >= NOW()
-          AND "Start" <= NOW() + INTERVAL '10 minutes'
+          AND "Start" >= $1
+          AND "Start" <= $2
         "#,
     )
+    .bind(now)
+    .bind(window_end)
     .fetch_all(&state.db)
     .await?;
 
@@ -131,15 +140,17 @@ pub async fn check_upcoming_bookings_once(state: &AppState) -> Result<usize, App
 pub async fn cleanup_expired_guests_once(state: &AppState) -> Result<usize, AppError> {
     let mut tx = state.db.begin().await?;
 
+    let now = now_myt();
     let guests = sqlx::query_as::<_, ExpiredGuestRow>(
         r#"
         SELECT "GuestID"
         FROM guest_user
         WHERE "ExpiresAt" IS NULL
-           OR "ExpiresAt" < NOW()
+           OR "ExpiresAt" < $1
            OR "Status" = 'expired'::guest_user_status
         "#,
     )
+    .bind(now)
     .fetch_all(&mut *tx)
     .await?;
 

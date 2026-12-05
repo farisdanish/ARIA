@@ -1,8 +1,9 @@
-use chrono::{NaiveDate, NaiveDateTime, Utc};
+use chrono::{NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::{
+    config::now_myt,
     domain::auth::{AuthenticatedUser, UserRole},
     error::AppError,
 };
@@ -25,6 +26,12 @@ pub struct Announcement {
 pub struct CreateAnnouncementInput {
     pub title: String,
     pub content: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateAnnouncementInput {
+    pub title: Option<String>,
+    pub content: Option<String>,
 }
 
 pub async fn list_announcements(pool: &PgPool) -> Result<Vec<Announcement>, AppError> {
@@ -59,12 +66,72 @@ pub async fn create_announcement(
         "#,
     )
     .bind(admin_id)
-    .bind(Utc::now().naive_utc())
+    .bind(now_myt())
     .bind(input.title.trim())
     .bind(input.content.trim())
     .fetch_one(pool)
     .await?;
     Ok(row)
+}
+
+pub async fn update_announcement(
+    pool: &PgPool,
+    announce_id: i32,
+    input: UpdateAnnouncementInput,
+) -> Result<Announcement, AppError> {
+    let existing = sqlx::query_as::<_, Announcement>(
+        r#"
+        SELECT "AnnounceID", "AdminID", "PostDate", "Title", "Content"
+        FROM announcement
+        WHERE "AnnounceID" = $1
+        "#,
+    )
+    .bind(announce_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("announcement {announce_id} not found")))?;
+
+    let title = input
+        .title
+        .map(|s| s.trim().to_string())
+        .unwrap_or(existing.title);
+    let content = input
+        .content
+        .map(|s| s.trim().to_string())
+        .unwrap_or(existing.content);
+    if title.is_empty() || content.is_empty() {
+        return Err(AppError::Validation(
+            "title and content cannot be empty".to_string(),
+        ));
+    }
+
+    let row = sqlx::query_as::<_, Announcement>(
+        r#"
+        UPDATE announcement
+        SET "Title" = $2, "Content" = $3
+        WHERE "AnnounceID" = $1
+        RETURNING "AnnounceID", "AdminID", "PostDate", "Title", "Content"
+        "#,
+    )
+    .bind(announce_id)
+    .bind(title)
+    .bind(content)
+    .fetch_one(pool)
+    .await?;
+    Ok(row)
+}
+
+pub async fn delete_announcement(pool: &PgPool, announce_id: i32) -> Result<(), AppError> {
+    let res = sqlx::query(r#"DELETE FROM announcement WHERE "AnnounceID" = $1"#)
+        .bind(announce_id)
+        .execute(pool)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound(format!(
+            "announcement {announce_id} not found"
+        )));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
@@ -130,7 +197,7 @@ pub async fn create_feedback(
     .bind(staff_id)
     .bind(input.subject.trim())
     .bind(input.content.trim())
-    .bind(Utc::now().naive_utc())
+    .bind(now_myt())
     .fetch_one(pool)
     .await?;
     Ok(row)
@@ -210,10 +277,32 @@ pub async fn create_report(pool: &PgPool, input: CreateReportInput) -> Result<Re
     .bind(input.staff_id)
     .bind(input.subject)
     .bind(input.content)
-    .bind(Utc::now().naive_utc())
+    .bind(now_myt())
     .fetch_one(pool)
     .await?;
     Ok(row)
+}
+
+pub async fn delete_report(pool: &PgPool, report_id: i32) -> Result<(), AppError> {
+    let res = sqlx::query(r#"DELETE FROM report WHERE "ReportID" = $1"#)
+        .bind(report_id)
+        .execute(pool)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound(format!("report {report_id} not found")));
+    }
+    Ok(())
+}
+
+pub async fn delete_access_log(pool: &PgPool, rma_id: i32) -> Result<(), AppError> {
+    let res = sqlx::query(r#"DELETE FROM roomaccesslog WHERE "rmaID" = $1"#)
+        .bind(rma_id)
+        .execute(pool)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound(format!("access log {rma_id} not found")));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
@@ -272,7 +361,7 @@ pub async fn create_demo_visit_log(
         RETURNING id, "Timestamp", "GuestID", "Action", "Message", "IPAddress"
         "#,
     )
-    .bind(Utc::now().naive_utc())
+    .bind(now_myt())
     .bind(input.guest_id.trim())
     .bind(input.action.trim())
     .bind(input.message.trim())
@@ -280,4 +369,24 @@ pub async fn create_demo_visit_log(
     .fetch_one(pool)
     .await?;
     Ok(row)
+}
+
+pub async fn delete_demo_visit_log(pool: &PgPool, log_id: i32) -> Result<(), AppError> {
+    let res = sqlx::query("DELETE FROM demo_visit_log WHERE id = $1")
+        .bind(log_id)
+        .execute(pool)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound(format!(
+            "demo visit log {log_id} not found"
+        )));
+    }
+    Ok(())
+}
+
+pub async fn clear_demo_visit_logs(pool: &PgPool) -> Result<u64, AppError> {
+    let res = sqlx::query("DELETE FROM demo_visit_log")
+        .execute(pool)
+        .await?;
+    Ok(res.rows_affected())
 }

@@ -175,3 +175,139 @@ pub async fn authenticate_user(
 
     Err(AppError::InvalidCredentials)
 }
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RegisterUserInput {
+    pub role: UserRole,
+    pub user_id: String,
+    pub name: String,
+    pub email: String,
+    pub contact_num: String,
+    pub password: String,
+}
+
+/// Return true if `user_id` is not used by any student, staff, or admin account.
+pub async fn is_user_id_available(pool: &PgPool, user_id: &str) -> Result<bool, AppError> {
+    let trimmed = user_id.trim();
+    if trimmed.is_empty() {
+        return Ok(false);
+    }
+    let exists: bool = sqlx::query_scalar(
+        r#"
+        SELECT EXISTS (SELECT 1 FROM student WHERE "StudID" = $1)
+            OR EXISTS (SELECT 1 FROM staff WHERE "StaffID" = $1)
+            OR EXISTS (SELECT 1 FROM admin WHERE "AdminID" = $1)
+        "#,
+    )
+    .bind(trimmed)
+    .fetch_one(pool)
+    .await?;
+    Ok(!exists)
+}
+
+/// Register a new student or staff account with `AccountStatus = 'Pending'` and bcrypt password hash.
+pub async fn register_user(
+    pool: &PgPool,
+    input: RegisterUserInput,
+) -> Result<AuthenticatedUser, AppError> {
+    let user_id = input.user_id.trim();
+    let name = input.name.trim();
+    let email = input.email.trim();
+    let contact = input.contact_num.trim();
+    if user_id.is_empty() || name.is_empty() || email.is_empty() || input.password.len() < 6 {
+        return Err(AppError::Validation(
+            "user_id, name, email, and password (min 6 chars) are required".to_string(),
+        ));
+    }
+    if input.role == UserRole::Admin {
+        return Err(AppError::Forbidden(
+            "admin accounts cannot self-register".to_string(),
+        ));
+    }
+    if !is_user_id_available(pool, user_id).await? {
+        return Err(AppError::Conflict(format!(
+            "user_id {user_id} already exists"
+        )));
+    }
+
+    let hashed = bcrypt::hash(&input.password, bcrypt::DEFAULT_COST)
+        .map_err(|e| AppError::Internal(format!("bcrypt hash error: {e}")))?;
+
+    match input.role {
+        UserRole::Student => {
+            sqlx::query(
+                r#"
+                INSERT INTO student ("StudID", "StudPassword", "StudName", "StudEmail", "StudContactNum", "AccountStatus")
+                VALUES ($1, $2, $3, $4, $5, 'Pending'::account_status)
+                "#,
+            )
+            .bind(user_id)
+            .bind(&hashed)
+            .bind(name)
+            .bind(email)
+            .bind(contact)
+            .execute(pool)
+            .await?;
+        }
+        UserRole::Staff => {
+            sqlx::query(
+                r#"
+                INSERT INTO staff ("StaffID", "StaffPassword", "StaffName", "StaffEmail", "StaffContactNum", "AccountStatus")
+                VALUES ($1, $2, $3, $4, $5, 'Pending'::account_status)
+                "#,
+            )
+            .bind(user_id)
+            .bind(&hashed)
+            .bind(name)
+            .bind(email)
+            .bind(contact)
+            .execute(pool)
+            .await?;
+        }
+        UserRole::Admin => unreachable!(),
+    }
+
+    Ok(AuthenticatedUser {
+        user_id: user_id.to_string(),
+        name: name.to_string(),
+        email: email.to_string(),
+        role: input.role,
+        account_status: AccountStatus::Pending,
+    })
+}
+
+/// Update `AccountStatus` for a student or staff account (admin-only).
+pub async fn update_user_account_status(
+    pool: &PgPool,
+    role: UserRole,
+    user_id: &str,
+    status: AccountStatus,
+) -> Result<(), AppError> {
+    let affected = match role {
+        UserRole::Student => {
+            sqlx::query(r#"UPDATE student SET "AccountStatus" = $2 WHERE "StudID" = $1"#)
+                .bind(user_id)
+                .bind(status)
+                .execute(pool)
+                .await?
+                .rows_affected()
+        }
+        UserRole::Staff => {
+            sqlx::query(r#"UPDATE staff SET "AccountStatus" = $2 WHERE "StaffID" = $1"#)
+                .bind(user_id)
+                .bind(status)
+                .execute(pool)
+                .await?
+                .rows_affected()
+        }
+        UserRole::Admin => {
+            return Err(AppError::Validation(
+                "admin accounts do not have an account_status".to_string(),
+            ));
+        }
+    };
+    if affected == 0 {
+        return Err(AppError::NotFound(format!("user {user_id} not found")));
+    }
+    Ok(())
+}
