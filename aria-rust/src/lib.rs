@@ -150,30 +150,112 @@ pub fn build_router(state: AppState) -> Router {
             "/login",
             get(routes::web::login_get).post(routes::web::login_post),
         )
-        .route("/logout", get(routes::web::logout))
+        .route("/logout", post(routes::web::logout))
         .route("/RegisterSelect", get(routes::web::register_select))
-        .route("/studRegister", get(routes::web::stud_register_get))
-        .route("/staffRegister", get(routes::web::staff_register_get))
+        .route(
+            "/studRegister",
+            get(routes::web::stud_register_get).post(routes::web_mutations::stud_register_post),
+        )
+        .route(
+            "/staffRegister",
+            get(routes::web::staff_register_get).post(routes::web_mutations::staff_register_post),
+        )
+        .route("/AddRBook", post(routes::web_mutations::add_rbook_post))
+        .route("/AddEBook", post(routes::web_mutations::add_ebook_post))
+        .route(
+            "/cancel-booking/room/{id}",
+            post(routes::web_mutations::cancel_room_booking_post),
+        )
+        .route(
+            "/cancel-booking/event/{id}",
+            post(routes::web_mutations::cancel_event_booking_post),
+        )
         .route("/homeStud", get(routes::web::student_dashboard))
         .route("/homeStaff", get(routes::web::staff_dashboard))
         .route("/homeAdmin", get(routes::web::admin_dashboard))
         .route("/MyBookings", get(routes::web::my_bookings))
-        .route("/ManageRooms", get(routes::web::manage_rooms))
+        .route(
+            "/ManageRooms",
+            get(routes::web::manage_rooms).post(routes::web_mutations::manage_rooms_post),
+        )
+        .route("/updateRoom/", post(routes::web_mutations::update_room_post))
+        .route("/updateRoom", post(routes::web_mutations::update_room_post))
+        .route(
+            "/deleteRoom/{id}",
+            post(routes::web_mutations::delete_room_post),
+        )
         .route("/ManageRBookings", get(routes::web::manage_rbookings))
+        .route(
+            "/deleteRBook/{id}/",
+            post(routes::web_mutations::delete_rbook_post),
+        )
+        .route(
+            "/deleteRBook/{id}",
+            post(routes::web_mutations::delete_rbook_post),
+        )
         .route("/ManageEBookings", get(routes::web::manage_ebookings))
         .route(
+            "/deleteEBook/{id}/",
+            post(routes::web_mutations::delete_ebook_post),
+        )
+        .route(
+            "/deleteEBook/{id}",
+            post(routes::web_mutations::delete_ebook_post),
+        )
+        .route(
             "/ManageAnnouncements",
-            get(routes::web::manage_announcements),
+            get(routes::web::manage_announcements)
+                .post(routes::web_mutations::manage_announcements_post),
         )
         .route("/ManageFaces", get(routes::web::manage_faces))
+        .route("/train_data", post(routes::web_mutations::train_data_post))
+        .route(
+            "/register_face_upload",
+            post(routes::web_mutations::register_face_upload_post),
+        )
         .route("/ViewRoomAccessLog", get(routes::web::view_access_logs))
+        .route(
+            "/deleteRAccessLog/{id}/",
+            post(routes::web_mutations::delete_access_log_post),
+        )
+        .route(
+            "/deleteRAccessLog/{id}",
+            post(routes::web_mutations::delete_access_log_post),
+        )
         .route("/ManageReport", get(routes::web::manage_reports))
+        .route("/getReport", post(routes::web_mutations::get_report_post))
+        .route(
+            "/deleteReport/{id}",
+            post(routes::web_mutations::delete_report_post),
+        )
         .route("/ViewFeedback", get(routes::web::view_feedback))
         .route("/ManageDemoLogs", get(routes::web::manage_demo_logs))
+        .route(
+            "/clearDemoLogs",
+            post(routes::web_mutations::clear_demo_logs_post),
+        )
+        .route(
+            "/deleteDemoLog/{id}/",
+            post(routes::web_mutations::delete_demo_log_post),
+        )
+        .route(
+            "/deleteDemoLog/{id}",
+            post(routes::web_mutations::delete_demo_log_post),
+        )
+        .route("/adminAddRBook", get(routes::web::admin_add_rbook_page))
+        .route("/adminAddEBook", get(routes::web::admin_add_ebook_page))
+        .route("/register_face", get(routes::web::register_face_page))
+        .route("/rooms/discovery", get(routes::web::rooms_discovery))
+        .route("/announcements/feed", get(routes::web::announcements_feed))
+        .route("/filter-bookings", get(routes::web::filter_bookings))
+        .route("/toast-partial", get(routes::web::toast_partial))
         .route("/demo", get(routes::web::demo_page))
         .route("/profile", get(routes::web::profile_page))
         .route("/settings", get(routes::web::profile_page))
-        .route("/feedback", get(routes::web::feedback_page))
+        .route(
+            "/feedback",
+            get(routes::web::feedback_page).post(routes::web_mutations::feedback_post),
+        )
         .route("/checkin/qr", get(routes::web::checkin_qr_page))
         .route("/api/ui/pulse", get(routes::web::ui_pulse))
         .nest_service("/static", ServeDir::new(static_dir))

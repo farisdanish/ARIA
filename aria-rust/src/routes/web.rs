@@ -3,6 +3,7 @@ use std::path::Path;
 use axum::{
     Form, Json,
     extract::State,
+    http::HeaderMap,
     response::{Html, IntoResponse, Redirect, Response},
 };
 use axum_extra::extract::cookie::CookieJar;
@@ -20,14 +21,34 @@ use crate::{
     },
     error::AppError,
     middleware::web_session::{
-        clear_web_session, load_web_session, set_web_session, user_template_value,
+        WebSessionRecord, clear_web_session, load_web_session, pop_flashes, set_web_session,
+        user_template_value, verify_csrf_token,
     },
     state::AppState,
-    templates::render_template,
+    templates::{render_template, render_template_with_request},
 };
 
 fn render_page(state: &AppState, name: &str, ctx: Value) -> Result<Html<String>, AppError> {
     let html = render_template(Path::new(&state.config.templates_dir), name, ctx)?;
+    Ok(Html(html))
+}
+
+async fn render_page_for_session(
+    state: &AppState,
+    jar: &CookieJar,
+    sess: Option<&WebSessionRecord>,
+    name: &str,
+    ctx: Value,
+) -> Result<Html<String>, AppError> {
+    let csrf = sess.map(|s| s.csrf_token.as_str()).unwrap_or("");
+    let flashes = pop_flashes(state, jar).await.unwrap_or_default();
+    let html = render_template_with_request(
+        Path::new(&state.config.templates_dir),
+        name,
+        ctx,
+        csrf,
+        &flashes,
+    )?;
     Ok(Html(html))
 }
 
@@ -109,7 +130,34 @@ pub async fn login_post(
     }
 }
 
-pub async fn logout(State(state): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
+#[derive(Debug, Default, Deserialize)]
+pub struct CsrfForm {
+    #[serde(default)]
+    pub csrf_token: String,
+}
+
+fn extract_csrf_candidate(headers: &HeaderMap, form_token: &str) -> String {
+    if !form_token.trim().is_empty() {
+        return form_token.trim().to_string();
+    }
+    headers
+        .get("x-csrf-token")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+pub async fn logout(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    form: Result<Form<CsrfForm>, axum::extract::rejection::FormRejection>,
+) -> Result<Response, AppError> {
+    if let Some(sess) = load_web_session(&state, &jar).await? {
+        let form_tok = form.map(|Form(f)| f.csrf_token).unwrap_or_default();
+        let candidate = extract_csrf_candidate(&headers, &form_tok);
+        verify_csrf_token(&sess, &candidate)?;
+    }
     let jar = clear_web_session(&state, jar).await?;
     Ok((jar, Redirect::to("/login")).into_response())
 }
@@ -143,6 +191,9 @@ pub async fn student_dashboard(
     let Some(sess) = load_web_session(&state, &jar).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
+    if sess.user.role != UserRole::Student {
+        return Err(AppError::Forbidden("Student role required".to_string()));
+    }
     let rooms = list_rooms_with_status(&state.db, None, now_myt())
         .await
         .unwrap_or_default();
@@ -156,7 +207,11 @@ pub async fn student_dashboard(
     ctx["rbookings"] = json!(rbookings);
     ctx["upcoming_count"] = json!(rbookings.len());
     ctx["total_rooms"] = json!(rooms.len());
-    Ok(render_page(&state, "homeStud.html", ctx)?.into_response())
+    Ok(
+        render_page_for_session(&state, &jar, Some(&sess), "homeStud.html", ctx)
+            .await?
+            .into_response(),
+    )
 }
 
 pub async fn staff_dashboard(
@@ -166,6 +221,9 @@ pub async fn staff_dashboard(
     let Some(sess) = load_web_session(&state, &jar).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
+    if sess.user.role != UserRole::Staff {
+        return Err(AppError::Forbidden("Staff role required".to_string()));
+    }
     let rooms = list_rooms_with_status(&state.db, None, now_myt())
         .await
         .unwrap_or_default();
@@ -179,7 +237,11 @@ pub async fn staff_dashboard(
     ctx["rbookings"] = json!(rbookings);
     ctx["upcoming_count"] = json!(rbookings.len());
     ctx["total_rooms"] = json!(rooms.len());
-    Ok(render_page(&state, "homeStaff.html", ctx)?.into_response())
+    Ok(
+        render_page_for_session(&state, &jar, Some(&sess), "homeStaff.html", ctx)
+            .await?
+            .into_response(),
+    )
 }
 
 pub async fn my_bookings(
@@ -238,7 +300,7 @@ pub async fn admin_dashboard(
     Ok(render_page(&state, "homeAdmin.html", ctx)?.into_response())
 }
 
-pub async fn admin_page_stub(
+pub async fn admin_page_with_data(
     state: &AppState,
     jar: &CookieJar,
     path: &str,
@@ -250,67 +312,173 @@ pub async fn admin_page_stub(
     if sess.user.role != UserRole::Admin {
         return Err(AppError::Forbidden("admin role required".to_string()));
     }
+    let rooms = list_rooms_with_status(&state.db, None, now_myt())
+        .await
+        .unwrap_or_default();
+    let rbookings = list_room_bookings(&state.db, &sess.user)
+        .await
+        .unwrap_or_default();
+    let ebookings = list_event_bookings(&state.db, &sess.user)
+        .await
+        .unwrap_or_default();
     let mut ctx = base_ctx(path, Some(&sess.user));
-    ctx["rooms"] = json!(
-        list_rooms_with_status(&state.db, None, now_myt())
-            .await
-            .unwrap_or_default()
-    );
+    ctx["rooms"] = json!(rooms);
+    ctx["rbookings"] = json!(rbookings);
+    ctx["ebookings"] = json!(ebookings);
+    ctx["roombookings"] = json!(rbookings);
+    ctx["eventbookings"] = json!(ebookings);
+    ctx["room_bookings"] = json!(rbookings);
+    ctx["event_bookings"] = json!(ebookings);
     ctx["announcements"] = json!(list_announcements(&state.db).await.unwrap_or_default());
     ctx["logs"] = json!(list_access_logs(&state.db).await.unwrap_or_default());
     ctx["feedbacks"] = json!(list_feedback(&state.db).await.unwrap_or_default());
     ctx["reports"] = json!(list_reports(&state.db).await.unwrap_or_default());
     ctx["demo_logs"] = json!(list_demo_visit_logs(&state.db).await.unwrap_or_default());
-    Ok(render_page(state, template, ctx)?.into_response())
+    Ok(
+        render_page_for_session(state, jar, Some(&sess), template, ctx)
+            .await?
+            .into_response(),
+    )
 }
 
 pub async fn manage_rooms(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ManageRooms", "manageRoom.html").await
+    admin_page_with_data(&s, &jar, "/ManageRooms", "manageRoom.html").await
 }
 pub async fn manage_rbookings(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ManageRBookings", "manageRBooking.html").await
+    admin_page_with_data(&s, &jar, "/ManageRBookings", "manageRBooking.html").await
 }
 pub async fn manage_ebookings(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ManageEBookings", "manageEBooking.html").await
+    admin_page_with_data(&s, &jar, "/ManageEBookings", "manageEBooking.html").await
 }
 pub async fn manage_announcements(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ManageAnnouncements", "manageAnnounce.html").await
+    admin_page_with_data(&s, &jar, "/ManageAnnouncements", "manageAnnounce.html").await
 }
 pub async fn manage_faces(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ManageFaces", "manageFaces.html").await
+    admin_page_with_data(&s, &jar, "/ManageFaces", "manageFaces.html").await
 }
 pub async fn view_access_logs(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ViewRoomAccessLog", "AccessLogView.html").await
+    admin_page_with_data(&s, &jar, "/ViewRoomAccessLog", "AccessLogView.html").await
 }
 pub async fn manage_reports(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ManageReport", "ManageReport.html").await
+    admin_page_with_data(&s, &jar, "/ManageReport", "ManageReport.html").await
 }
 pub async fn view_feedback(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ViewFeedback", "ViewFeedback.html").await
+    admin_page_with_data(&s, &jar, "/ViewFeedback", "ViewFeedback.html").await
 }
 pub async fn manage_demo_logs(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    admin_page_stub(&s, &jar, "/ManageDemoLogs", "ManageDemoLogs.html").await
+    admin_page_with_data(&s, &jar, "/ManageDemoLogs", "ManageDemoLogs.html").await
+}
+pub async fn admin_add_rbook_page(
+    State(s): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    admin_page_with_data(&s, &jar, "/adminAddRBook", "adminAddRBook.html").await
+}
+pub async fn admin_add_ebook_page(
+    State(s): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    admin_page_with_data(&s, &jar, "/adminAddEBook", "adminAddEBook.html").await
+}
+pub async fn register_face_page(
+    State(s): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    let Some(sess) = load_web_session(&s, &jar).await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    Ok(render_page_for_session(
+        &s,
+        &jar,
+        Some(&sess),
+        "faceRegister.html",
+        base_ctx("/register_face", Some(&sess.user)),
+    )
+    .await?
+    .into_response())
+}
+pub async fn rooms_discovery(
+    State(s): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    let sess = load_web_session(&s, &jar).await.ok().flatten();
+    let rooms = list_rooms_with_status(&s.db, None, now_myt())
+        .await
+        .unwrap_or_default();
+    let mut ctx = base_ctx("/rooms/discovery", sess.as_ref().map(|x| &x.user));
+    ctx["rooms"] = json!(rooms);
+    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "partials/rooms_discovery.html", ctx.clone())
+        .await
+        .or_else(|_| render_page(&s, "home.html", ctx))?
+        .into_response())
+}
+pub async fn announcements_feed(
+    State(s): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    let sess = load_web_session(&s, &jar).await.ok().flatten();
+    let announcements = list_announcements(&s.db).await.unwrap_or_default();
+    let mut ctx = base_ctx("/announcements/feed", sess.as_ref().map(|x| &x.user));
+    ctx["announcements"] = json!(announcements);
+    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "partials/announcements_feed.html", ctx.clone())
+        .await
+        .or_else(|_| render_page(&s, "home.html", ctx))?
+        .into_response())
+}
+pub async fn filter_bookings(
+    State(s): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    let Some(sess) = load_web_session(&s, &jar).await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    let rbookings = list_room_bookings(&s.db, &sess.user)
+        .await
+        .unwrap_or_default();
+    let ebookings = list_event_bookings(&s.db, &sess.user)
+        .await
+        .unwrap_or_default();
+    let mut ctx = base_ctx("/filter-bookings", Some(&sess.user));
+    ctx["rbookings"] = json!(rbookings);
+    ctx["ebookings"] = json!(ebookings);
+    ctx["room_bookings"] = json!(rbookings);
+    ctx["event_bookings"] = json!(ebookings);
+    Ok(render_page_for_session(&s, &jar, Some(&sess), "partials/bookings_list.html", ctx.clone())
+        .await
+        .or_else(|_| render_page(&s, "studBookings.html", ctx))?
+        .into_response())
+}
+pub async fn toast_partial(
+    State(s): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    let sess = load_web_session(&s, &jar).await.ok().flatten();
+    let ctx = base_ctx("/toast-partial", sess.as_ref().map(|x| &x.user));
+    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "partials/toast.html", ctx)
+        .await
+        .unwrap_or_else(|_| Html(String::new()))
+        .into_response())
 }
 pub async fn demo_page(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();

@@ -233,14 +233,14 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Type</label>
-              <select name="roomType" x-model="editRoom.type" class="aria-input" required>
+              <select name="roomType" :value="editRoom ? editRoom.type : ''" class="aria-input" required>
                 <option value="Normal Room">Normal Room</option>
                 <option value="Event Room">Event Room</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Status</label>
-              <select name="roomStatus" x-model="editRoom.status" class="aria-input" required>
+              <select name="roomStatus" :value="editRoom ? editRoom.status : ''" class="aria-input" required>
                 <option value="Open">Open</option>
                 <option value="Closed">Closed</option>
               </select>
@@ -249,7 +249,7 @@
 
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Facility Description</label>
-            <textarea name="roomInfo" x-model="editRoom.info" rows="3" class="aria-input" required></textarea>
+            <textarea name="roomInfo" :value="editRoom ? editRoom.info : ''" rows="3" class="aria-input" required></textarea>
           </div>
 
           <div>
