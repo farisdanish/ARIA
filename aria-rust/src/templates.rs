@@ -62,24 +62,55 @@ fn url_for(endpoint: &str, kwargs: Kwargs) -> String {
     }
 }
 
-fn get_flashed_messages(_kwargs: Kwargs) -> Value {
-    Value::from(Vec::<Value>::new())
-}
-
-fn csrf_token() -> String {
-    String::new()
-}
-
-/// Build a MiniJinja environment pointing at `templates_dir`.
-pub fn build_template_env(templates_dir: &Path) -> Environment<'static> {
+/// Build a MiniJinja environment pointing at `templates_dir` with per-request CSRF and flash state.
+pub fn build_template_env(
+    templates_dir: &Path,
+    csrf_token_val: String,
+    flashes: Vec<(String, String)>,
+) -> Environment<'static> {
     let mut env = Environment::new();
     env.set_loader(path_loader(templates_dir));
     env.add_function("url_for", url_for);
-    env.add_function("get_flashed_messages", get_flashed_messages);
-    env.add_function("csrf_token", csrf_token);
+    env.add_function("get_flashed_messages", move |kwargs: Kwargs| -> Value {
+        let with_categories: bool = kwargs.get("with_categories").unwrap_or(false);
+        if with_categories {
+            let pairs: Vec<Value> = flashes
+                .iter()
+                .map(|(cat, msg)| Value::from(vec![Value::from(cat.as_str()), Value::from(msg.as_str())]))
+                .collect();
+            Value::from(pairs)
+        } else {
+            let msgs: Vec<Value> = flashes
+                .iter()
+                .map(|(_, msg)| Value::from(msg.as_str()))
+                .collect();
+            Value::from(msgs)
+        }
+    });
+    env.add_function("csrf_token", move || -> String { csrf_token_val.clone() });
     env.add_global("aria_ui_enabled", Value::from(true));
     env.add_global("aria_ui_phase", Value::from("all"));
     env
+}
+
+/// Render a template by name using `templates_dir`, a serializable context, CSRF token, and flashes.
+pub fn render_template_with_request<S: Serialize>(
+    templates_dir: &Path,
+    name: &str,
+    ctx: S,
+    csrf_token_val: &str,
+    flashes: &[(String, String)],
+) -> Result<String, AppError> {
+    let env = build_template_env(
+        templates_dir,
+        csrf_token_val.to_string(),
+        flashes.to_vec(),
+    );
+    let tmpl = env
+        .get_template(name)
+        .map_err(|e| AppError::Internal(format!("template load error ({name}): {e}")))?;
+    tmpl.render(ctx)
+        .map_err(|e| AppError::Internal(format!("template render error ({name}): {e}")))
 }
 
 /// Render a template by name using `templates_dir` and a serializable context.
@@ -88,10 +119,5 @@ pub fn render_template<S: Serialize>(
     name: &str,
     ctx: S,
 ) -> Result<String, AppError> {
-    let env = build_template_env(templates_dir);
-    let tmpl = env
-        .get_template(name)
-        .map_err(|e| AppError::Internal(format!("template load error ({name}): {e}")))?;
-    tmpl.render(ctx)
-        .map_err(|e| AppError::Internal(format!("template render error ({name}): {e}")))
+    render_template_with_request(templates_dir, name, ctx, "", &[])
 }

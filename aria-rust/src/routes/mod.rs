@@ -9,3 +9,4 @@ pub mod qr;
 pub mod rooms;
 pub mod supporting;
 pub mod web;
+pub mod web_mutations;
