@@ -53,9 +53,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
 
+    let mut background_handles = Vec::new();
     if !cfg.skip_background_workers {
-        tokio::spawn(run_worker_loop(state.clone(), shutdown_rx.clone()));
-        tokio::spawn(run_scheduler_loop(state.clone(), shutdown_rx));
+        background_handles.push(tokio::spawn(run_worker_loop(
+            state.clone(),
+            shutdown_rx.clone(),
+        )));
+        background_handles.push(tokio::spawn(run_scheduler_loop(state.clone(), shutdown_rx)));
         tracing::info!("Spawned Valkey background job worker and scheduler");
     }
 
@@ -66,6 +70,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal(shutdown_tx))
         .await?;
+
+    for handle in background_handles {
+        let _ = tokio::time::timeout(Duration::from_secs(10), handle).await;
+    }
 
     Ok(())
 }

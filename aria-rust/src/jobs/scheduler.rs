@@ -136,6 +136,36 @@ pub async fn check_upcoming_bookings_once(state: &AppState) -> Result<usize, App
     Ok(notified)
 }
 
+/// Transition elapsed `Ongoing` room and event bookings to `Completed` once `End < now_myt()`.
+pub async fn complete_elapsed_bookings_once(state: &AppState) -> Result<u64, AppError> {
+    let now = now_myt();
+    let rb = sqlx::query(
+        r#"
+        UPDATE roombookings
+        SET "RBookStatus" = 'Completed'::booking_status
+        WHERE "RBookStatus" = 'Ongoing'::booking_status
+          AND "End" < $1
+        "#,
+    )
+    .bind(now)
+    .execute(&state.db)
+    .await?;
+
+    let eb = sqlx::query(
+        r#"
+        UPDATE eventbookings
+        SET "EbookStatus" = 'Completed'::booking_status
+        WHERE "EbookStatus" = 'Ongoing'::booking_status
+          AND "End" < $1
+        "#,
+    )
+    .bind(now)
+    .execute(&state.db)
+    .await?;
+
+    Ok(rb.rows_affected() + eb.rows_affected())
+}
+
 /// Remove expired guest accounts and their registered face rows + safe image files.
 pub async fn cleanup_expired_guests_once(state: &AppState) -> Result<usize, AppError> {
     let mut tx = state.db.begin().await?;
@@ -156,6 +186,7 @@ pub async fn cleanup_expired_guests_once(state: &AppState) -> Result<usize, AppE
 
     let base_dir = Path::new(&state.config.faces_db_path);
     let mut removed_guests = 0usize;
+    let mut files_to_delete: Vec<String> = Vec::new();
 
     for guest in guests {
         let faces = sqlx::query_as::<_, GuestFaceRow>(
@@ -170,8 +201,8 @@ pub async fn cleanup_expired_guests_once(state: &AppState) -> Result<usize, AppE
         .await?;
 
         for face in faces {
-            if let Some(img_field) = face.face_img.as_deref() {
-                let _ = sanitize_and_delete_face_files(base_dir, img_field);
+            if let Some(img_field) = face.face_img {
+                files_to_delete.push(img_field);
             }
             sqlx::query(r#"DELETE FROM registeredfaces WHERE "FaceID" = $1"#)
                 .bind(face.face_id)
@@ -187,6 +218,11 @@ pub async fn cleanup_expired_guests_once(state: &AppState) -> Result<usize, AppE
     }
 
     tx.commit().await?;
+
+    for img_field in &files_to_delete {
+        let _ = sanitize_and_delete_face_files(base_dir, img_field);
+    }
+
     Ok(removed_guests)
 }
 
@@ -199,6 +235,9 @@ pub async fn run_scheduler_loop(state: AppState, mut shutdown_rx: watch::Receive
             _ = booking_tick.tick() => {
                 if let Err(err) = check_upcoming_bookings_once(&state).await {
                     tracing::warn!(error = %err, "Upcoming booking reminder tick failed");
+                }
+                if let Err(err) = complete_elapsed_bookings_once(&state).await {
+                    tracing::warn!(error = %err, "Elapsed booking completion tick failed");
                 }
             }
             _ = cleanup_tick.tick() => {
