@@ -63,7 +63,7 @@ Operational procedure for switching `aria.farisantoni.com` from Flask (`aria.ser
 Start `aria-face-ml` and verify health before switching Caddy:
 ```bash
 sudo systemctl enable --now aria-face-ml
-curl -sf http://127.0.0.1:8002/health
+curl -sf http://127.0.0.1:8002/health/live
 ```
 
 Before starting `aria-rust` against the production database, ensure Flask is quiesced (single-writer rule) or run chaos checks against a staging database:
