@@ -2,13 +2,22 @@
 
 ## Seeded Test Accounts (`aria-app/seed.py`)
 
-| Role | ID | Password | Email | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **Admin** | `admin1` | `admin123` | `admin@aria.com` | Active |
-| **Student** | `stud1` | `stud123` | `john@student.com` | `Approved` |
-| **Staff** | `staff1` | `staff123` | `jane@staff.com` | `Approved` |
+| Role | ID (`userID`) | Password (`userPassword`) | Email | Status | Landing Route |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Admin** | `admin1` | `admin123` | `admin@aria.com` | Active | `/homeAdmin` |
+| **Student** | `stud1` | `stud123` | `john@student.com` | `Approved` | `/homeStud` |
+| **Staff** | `staff1` | `staff123` | `jane@staff.com` | `Approved` | `/homeStaff` |
 
 Seeded rooms: `Meeting Room A`, `Lab 101` (`Normal Room`), `Grand Hall`, `Seminar Hall B` (`Event Room`).
+
+### Live Browser Walkthrough (for Agents)
+- **Base URL**: `https://aria.farisantoni.com` (production) or `http://127.0.0.1:8001` (local `aria-rust`).
+- **Health check**: `GET /health/ready` → `{"status":"ready","postgres":"ok","valkey":"ok"}`.
+- **Public pages (no login)**: `/` (landing), `/demo` (interactive demo), `/login`, `/RegisterSelect`, `/studRegister`, `/staffRegister`.
+- **Sign in**: Navigate to `/login`, fill `userID` and `userPassword` from the table above, and submit. Sign out via the UI logout button (`POST /logout` with CSRF token).
+- **Student flow (`stud1`)**: `/homeStud` → `/MyBookings` (create/update/cancel room booking, view QR check-in) → `/profile` → `/feedback`.
+- **Staff flow (`staff1`)**: `/homeStaff` → `/MyBookings` (room & event bookings) → `/profile`.
+- **Admin flow (`admin1`)**: `/homeAdmin` → `/ManageRooms` → `/ManageRBookings` → `/ManageEBookings` → `/ManageAnnouncements` → `/ManageFaces` → `/ViewRoomAccessLog` → `/ManageReport` → `/ViewFeedback` → `/ManageDemoLogs`.
 
 ---
 
