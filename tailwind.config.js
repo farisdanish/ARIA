@@ -10,6 +10,10 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+      },
       colors: {
         'aria-bg': '#f4f7fb',
         'aria-surface': '#ffffff',
@@ -20,8 +24,8 @@ module.exports = {
         'aria-primary-strong': '#08335a',
         'aria-accent': '#1f9d8b',
         'aria-danger': '#b42318',
-        'aria-warning': '#b54708',
-        'aria-border': '#d7deea',
+        'aria-warning': '#d97706',
+        'aria-border': '#dce4ef',
       },
       borderRadius: {
         'aria-sm': '8px',

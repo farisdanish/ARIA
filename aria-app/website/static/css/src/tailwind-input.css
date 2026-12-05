@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
 @layer components {
   .aria-card {
     @apply bg-white rounded-xl border border-slate-200/80 shadow-sm transition-all;

@@ -22,6 +22,7 @@
         <input type="text"
                id="userID"
                name="userID"
+               autocomplete="username"
                placeholder="e.g. BI21110001 or STAFF100"
                required
                autofocus
@@ -42,6 +43,7 @@
         <input :type="showPassword ? 'text' : 'password'"
                id="userPassword"
                name="userPassword"
+               autocomplete="current-password"
                placeholder="••••••••"
                required
                class="block w-full pl-10 pr-10 py-2.5 text-sm text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-colors">
@@ -59,7 +61,7 @@
         <input type="checkbox" id="rememberMe" class="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500">
         <span class="text-xs text-slate-600">Remember me</span>
       </label>
-      <a href="#" class="text-xs font-semibold text-blue-700 hover:text-blue-900 transition-colors">Forgot password?</a>
+      <span class="text-xs text-slate-400">Need help? Contact library admin</span>
     </div>
 
     <button type="submit"
