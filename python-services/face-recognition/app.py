@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hmac
 import os
 import threading
 from pathlib import Path
@@ -263,6 +264,12 @@ def create_ml_app(engine: FaceRecognitionEngine | None = None) -> Flask:
     def enforce_body_limit():
         if request.content_length and request.content_length > MAX_IMAGE_BYTES:
             return jsonify({"error": "payload_too_large", "message": "Request body exceeds 5 MiB"}), 413
+        expected_token = os.environ.get("ML_INTERNAL_TOKEN", "").strip()
+        if expected_token and request.path.startswith("/ml/"):
+            auth_header = request.headers.get("Authorization", "")
+            provided = auth_header[7:].strip() if auth_header.startswith("Bearer ") else ""
+            if not provided or not hmac.compare_digest(provided, expected_token):
+                return jsonify({"error": "unauthorized", "message": "Invalid ML internal token"}), 401
 
     @app.get("/health/live")
     def health_live():

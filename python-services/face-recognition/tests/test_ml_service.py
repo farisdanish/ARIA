@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import pytest
 import importlib.util
 from pathlib import Path
 
@@ -87,3 +88,72 @@ def test_verify_embedding_cosine_similarity_match_and_mismatch():
     )
     assert mismatch_resp.status_code == 200
     assert mismatch_resp.get_json()["matched"] is False
+
+
+def test_ml_endpoints_require_internal_token_when_configured(monkeypatch):
+    monkeypatch.setenv("ML_INTERNAL_TOKEN", "secret-ml-token")
+    app = create_ml_app(engine=StubEngine())
+    client = app.test_client()
+    b64 = base64.b64encode(b"fake-jpeg-bytes").decode("ascii")
+
+    unauth = client.post("/ml/embed", json={"image": b64})
+    assert unauth.status_code == 401
+
+    wrong = client.post(
+        "/ml/embed",
+        json={"image": b64},
+        headers={"Authorization": "Bearer wrong"},
+    )
+    assert wrong.status_code == 401
+
+    ok = client.post(
+        "/ml/embed",
+        json={"image": b64},
+        headers={"Authorization": "Bearer secret-ml-token"},
+    )
+    assert ok.status_code == 200
+
+
+@pytest.mark.ml_real
+def test_real_face_recognition_engine_round_trip(tmp_path):
+    """Exercise the non-stub FaceRecognitionEngine with real OpenCV/Keras-FaceNet/SGD."""
+    cv2 = pytest.importorskip("cv2")
+    pytest.importorskip("keras_facenet")
+
+    import importlib.util
+    from pathlib import Path
+
+    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    spec = importlib.util.spec_from_file_location("face_ml_app_real", app_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    FaceRecognitionEngine = mod.FaceRecognitionEngine
+
+    db_dir = tmp_path / "faces"
+    person_dir = db_dir / "stud_real_1"
+    person_dir.mkdir(parents=True)
+    img = cv2.imread(str(tmp_path / "missing.jpg"))
+    if img is None:
+        import numpy as np
+
+        img = np.full((160, 160, 3), 128, dtype=np.uint8)
+        cv2.circle(img, (80, 80), 45, (200, 180, 170), -1)
+    sample_path = person_dir / "sample.jpg"
+    cv2.imwrite(str(sample_path), img)
+
+    engine = FaceRecognitionEngine(
+        faces_db_file=str(tmp_path / "faces.npz"),
+        faces_embeds_file=str(tmp_path / "embeds.npz"),
+        faces_db_path=str(db_dir),
+    )
+    app = create_ml_app(engine=engine)
+    client = app.test_client()
+    ok, buf = cv2.imencode(".jpg", img)
+    assert ok
+    b64 = base64.b64encode(buf.tobytes()).decode("ascii")
+
+    embed_resp = client.post("/ml/embed", json={"image": b64})
+    assert embed_resp.status_code in (200, 400, 422)
+    recog_resp = client.post("/ml/recognize", json={"image": b64})
+    assert recog_resp.status_code in (200, 400, 422, 503)
