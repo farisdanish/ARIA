@@ -428,10 +428,16 @@ pub async fn rooms_discovery(
         .unwrap_or_default();
     let mut ctx = base_ctx("/rooms/discovery", sess.as_ref().map(|x| &x.user));
     ctx["rooms"] = json!(rooms);
-    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "partials/rooms_discovery.html", ctx.clone())
-        .await
-        .or_else(|_| render_page(&s, "home.html", ctx))?
-        .into_response())
+    Ok(render_page_for_session(
+        &s,
+        &jar,
+        sess.as_ref(),
+        "partials/rooms_discovery.html",
+        ctx.clone(),
+    )
+    .await
+    .or_else(|_| render_page(&s, "home.html", ctx))?
+    .into_response())
 }
 pub async fn announcements_feed(
     State(s): State<AppState>,
@@ -441,10 +447,16 @@ pub async fn announcements_feed(
     let announcements = list_announcements(&s.db).await.unwrap_or_default();
     let mut ctx = base_ctx("/announcements/feed", sess.as_ref().map(|x| &x.user));
     ctx["announcements"] = json!(announcements);
-    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "partials/announcements_feed.html", ctx.clone())
-        .await
-        .or_else(|_| render_page(&s, "home.html", ctx))?
-        .into_response())
+    Ok(render_page_for_session(
+        &s,
+        &jar,
+        sess.as_ref(),
+        "partials/announcements_feed.html",
+        ctx.clone(),
+    )
+    .await
+    .or_else(|_| render_page(&s, "home.html", ctx))?
+    .into_response())
 }
 pub async fn filter_bookings(
     State(s): State<AppState>,
@@ -464,10 +476,16 @@ pub async fn filter_bookings(
     ctx["ebookings"] = json!(ebookings);
     ctx["room_bookings"] = json!(rbookings);
     ctx["event_bookings"] = json!(ebookings);
-    Ok(render_page_for_session(&s, &jar, Some(&sess), "partials/bookings_list.html", ctx.clone())
-        .await
-        .or_else(|_| render_page(&s, "studBookings.html", ctx))?
-        .into_response())
+    Ok(render_page_for_session(
+        &s,
+        &jar,
+        Some(&sess),
+        "partials/bookings_list.html",
+        ctx.clone(),
+    )
+    .await
+    .or_else(|_| render_page(&s, "studBookings.html", ctx))?
+    .into_response())
 }
 pub async fn toast_partial(
     State(s): State<AppState>,
@@ -475,10 +493,12 @@ pub async fn toast_partial(
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
     let ctx = base_ctx("/toast-partial", sess.as_ref().map(|x| &x.user));
-    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "partials/toast.html", ctx)
-        .await
-        .unwrap_or_else(|_| Html(String::new()))
-        .into_response())
+    Ok(
+        render_page_for_session(&s, &jar, sess.as_ref(), "partials/toast.html", ctx)
+            .await
+            .unwrap_or_else(|_| Html(String::new()))
+            .into_response(),
+    )
 }
 pub async fn demo_page(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();

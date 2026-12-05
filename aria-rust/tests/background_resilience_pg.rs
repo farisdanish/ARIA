@@ -4,7 +4,9 @@ use aria_rust::{
     config::{AppConfig, now_myt},
     domain::booking::{CreateRoomBookingInput, create_room_booking},
     jobs::{
-        queue::{CONSUMER_GROUP, DLQ_STREAM, JobPayload, MAIN_STREAM, ensure_consumer_group, enqueue_job},
+        queue::{
+            CONSUMER_GROUP, DLQ_STREAM, JobPayload, MAIN_STREAM, enqueue_job, ensure_consumer_group,
+        },
         scheduler::check_upcoming_bookings_once,
         worker::run_worker_loop,
     },
@@ -19,7 +21,8 @@ async fn connect_live() -> Option<(PgPool, redis::Client, AppState)> {
     let db_url = env::var("TEST_DATABASE_URL")
         .or_else(|_| env::var("DATABASE_URL"))
         .ok()?;
-    let valkey_url = env::var("VALKEY_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379/0".to_string());
+    let valkey_url =
+        env::var("VALKEY_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379/0".to_string());
     let db = PgPool::connect(&db_url).await.ok()?;
     let valkey = redis::Client::open(valkey_url.as_str()).ok()?;
     let mut conn = valkey.get_multiplexed_async_connection().await.ok()?;
@@ -42,7 +45,10 @@ async fn worker_crash_before_ack_leaves_orphaned_pel_entry() {
     };
 
     ensure_consumer_group(&valkey).await.expect("ensure group");
-    let unique_key = format!("crash-pel-{}", now_myt().and_utc().timestamp_nanos_opt().unwrap_or(0));
+    let unique_key = format!(
+        "crash-pel-{}",
+        now_myt().and_utc().timestamp_nanos_opt().unwrap_or(0)
+    );
     let job = JobPayload::SendEmail {
         to: "crash@aria.test".to_string(),
         subject: "Crash test".to_string(),
@@ -66,7 +72,10 @@ async fn worker_crash_before_ack_leaves_orphaned_pel_entry() {
         .into_iter()
         .flat_map(|k| k.ids.into_iter().map(|e| e.id))
         .collect();
-    assert!(!crashed_ids.is_empty(), "expected at least one message read by crashed worker");
+    assert!(
+        !crashed_ids.is_empty(),
+        "expected at least one message read by crashed worker"
+    );
 
     // Start a fresh worker loop (simulating restart with new consumer name)
     let (tx, rx) = watch::channel(false);
@@ -168,7 +177,10 @@ async fn scheduler_reminders_are_idempotent_across_concurrent_workers_and_restar
     let r3 = check_upcoming_bookings_once(&state).await;
 
     let total = r1.expect("tick 1") + r2.expect("tick 2") + r3.expect("tick 3");
-    assert_eq!(total, 1, "expected exactly 1 reminder across concurrent + restart ticks");
+    assert_eq!(
+        total, 1,
+        "expected exactly 1 reminder across concurrent + restart ticks"
+    );
 
     // Cleanup
     sqlx::query(r#"DELETE FROM roombookings WHERE "RBookID" = $1"#)
@@ -215,5 +227,8 @@ async fn malformed_job_moves_to_dlq_and_is_acknowledged() {
         .query_async(&mut conn)
         .await
         .unwrap_or(0);
-    assert!(dlq_after > dlq_before, "expected malformed job to be moved to DLQ");
+    assert!(
+        dlq_after > dlq_before,
+        "expected malformed job to be moved to DLQ"
+    );
 }

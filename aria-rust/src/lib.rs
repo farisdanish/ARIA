@@ -178,7 +178,10 @@ pub fn build_router(state: AppState) -> Router {
             "/ManageRooms",
             get(routes::web::manage_rooms).post(routes::web_mutations::manage_rooms_post),
         )
-        .route("/updateRoom/", post(routes::web_mutations::update_room_post))
+        .route(
+            "/updateRoom/",
+            post(routes::web_mutations::update_room_post),
+        )
         .route("/updateRoom", post(routes::web_mutations::update_room_post))
         .route(
             "/deleteRoom/{id}",

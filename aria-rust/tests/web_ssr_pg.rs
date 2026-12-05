@@ -149,5 +149,8 @@ async fn stud_register_post_rejects_mismatched_passwords_without_flask() {
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::SEE_OTHER);
-    assert_eq!(resp.headers().get(header::LOCATION).unwrap(), "/studRegister");
+    assert_eq!(
+        resp.headers().get(header::LOCATION).unwrap(),
+        "/studRegister"
+    );
 }

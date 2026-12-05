@@ -167,8 +167,18 @@ async fn booking_and_qr_state_machine_transition_table_pg() {
     let invalid_qr_cases: &[(&str, &str, Option<&str>, i64)] = &[
         ("wrong token", "bad-token-value", Some(owner_id), 0),
         ("wrong owner", &issued.token, Some(other_id), 0),
-        ("too early (-15m before start)", &issued.token, Some(owner_id), -15),
-        ("expired (+90m after now)", &issued.token, Some(owner_id), 90),
+        (
+            "too early (-15m before start)",
+            &issued.token,
+            Some(owner_id),
+            -15,
+        ),
+        (
+            "expired (+90m after now)",
+            &issued.token,
+            Some(owner_id),
+            90,
+        ),
     ];
     for (label, tok, exp_uid, minute_offset) in invalid_qr_cases {
         let res = redeem_qr_token(
@@ -269,11 +279,13 @@ async fn booking_and_qr_state_machine_transition_table_pg() {
     let r = rooms_now.iter().find(|r| r.room_id == room_id).unwrap();
     assert_eq!(r.room_status, RoomStatus::Occupied);
 
-    sqlx::query(r#"UPDATE roomlist SET "RoomStatus" = 'Maintenance'::room_status WHERE "RoomID" = $1"#)
-        .bind(room_id)
-        .execute(&pool)
-        .await
-        .expect("set maintenance");
+    sqlx::query(
+        r#"UPDATE roomlist SET "RoomStatus" = 'Maintenance'::room_status WHERE "RoomID" = $1"#,
+    )
+    .bind(room_id)
+    .execute(&pool)
+    .await
+    .expect("set maintenance");
 
     let rooms_maint = list_rooms_with_status(&pool, None, now + Duration::minutes(10))
         .await
