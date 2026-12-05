@@ -14,7 +14,7 @@ select = ["E", "F", "I", "UP", "B", "T20", "S", "TID251", "RUF100"]
 [tool.ruff.lint.per-file-ignores]
 "seed.py" = ["T201"]
 "client/**/*.py" = ["T201"]
-"tests/**/*.py" = ["S101", "S105", "S106", "S107"]
+"tests/**/*.py" = ["S101", "S105", "S106", "S107", "S603"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "face_training".msg = "Keep offline FaceNet/SVM training scripts in RaspPiScript/training/; never import training code inside aria-app/website/."
@@ -26,4 +26,5 @@ testpaths = ["tests"]
 markers = [
     "e2e: End-to-end Playwright browser smoke tests.",
     "postgres: Integration tests requiring a real PostgreSQL database via TEST_DATABASE_URL.",
+    "parity: Side-by-side Flask vs Rust 1:1 contract parity tests.",
 ]
