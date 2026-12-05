@@ -32,6 +32,12 @@ pub enum AppError {
     #[error("database error: {0}")]
     Database(#[from] sqlx::Error),
 
+    #[error("bad gateway: {0}")]
+    BadGateway(String),
+
+    #[error("gateway timeout: {0}")]
+    GatewayTimeout(String),
+
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -94,6 +100,10 @@ impl IntoResponse for AppError {
                         "internal server error".to_string(),
                     )
                 }
+            }
+            Self::BadGateway(msg) => (StatusCode::BAD_GATEWAY, "bad_gateway", msg.clone()),
+            Self::GatewayTimeout(msg) => {
+                (StatusCode::GATEWAY_TIMEOUT, "gateway_timeout", msg.clone())
             }
             Self::Internal(msg) => {
                 tracing::error!(error = %msg, "internal error");
