@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     domain::auth::{AccountStatus, UserRole, update_user_account_status},
     error::AppError,
-    middleware::auth::AdminUser,
+    middleware::{auth::AdminUser, web_session::revoke_user_sessions},
     routes::device::DeviceBookingItem,
     state::AppState,
 };
@@ -166,5 +166,8 @@ pub async fn update_user_status(
         }
     };
     update_user_account_status(&state.db, parsed_role, &user_id, payload.account_status).await?;
+    if payload.account_status == AccountStatus::Rejected {
+        revoke_user_sessions(&state, parsed_role, &user_id).await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
