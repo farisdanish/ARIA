@@ -1,8 +1,8 @@
 use axum::{Json, extract::State, http::StatusCode};
-use chrono::Utc;
 use serde::Deserialize;
 
 use crate::{
+    config::now_myt,
     domain::qr::{BookingType, IssuedQrToken, RedeemedQrResult, issue_qr_token, redeem_qr_token},
     error::AppError,
     middleware::auth::{AuthUser, SessionOrDevice},
@@ -32,7 +32,7 @@ pub async fn issue(
         payload.booking_type,
         payload.booking_id,
         &auth.user,
-        Utc::now().naive_utc(),
+        now_myt(),
     )
     .await?;
     Ok((StatusCode::OK, Json(issued)))
@@ -54,7 +54,7 @@ pub async fn redeem(
         payload.booking_id,
         &payload.token,
         expected_user_id,
-        Utc::now().naive_utc(),
+        now_myt(),
     )
     .await?;
     Ok((StatusCode::OK, Json(result)))

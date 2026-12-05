@@ -22,6 +22,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 COPY --from=builder /build/target/release/aria-rust /usr/local/bin/aria-rust
+COPY templates ./templates
+COPY static ./static
 
 USER aria
 

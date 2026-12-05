@@ -1,21 +1,27 @@
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDateTime};
 use serde::{Deserialize, Deserializer, Serialize};
 use sqlx::PgPool;
 
-use crate::error::AppError;
+use crate::{config::now_myt, error::AppError};
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct RoomAccessLog {
+    #[serde(rename = "rmaID")]
     #[sqlx(rename = "rmaID")]
     pub rma_id: i32,
+    #[serde(rename = "RoomID")]
     #[sqlx(rename = "RoomID")]
     pub room_id: i32,
+    #[serde(rename = "StudID")]
     #[sqlx(rename = "StudID")]
     pub stud_id: Option<String>,
+    #[serde(rename = "StaffID")]
     #[sqlx(rename = "StaffID")]
     pub staff_id: Option<String>,
+    #[serde(rename = "Status")]
     #[sqlx(rename = "Status")]
     pub status: i32,
+    #[serde(rename = "Timestamp")]
     #[sqlx(rename = "Timestamp")]
     pub timestamp: NaiveDateTime,
 }
@@ -100,7 +106,7 @@ pub async fn create_access_log(
         ));
     }
 
-    let timestamp = input.timestamp.unwrap_or_else(|| Utc::now().naive_utc());
+    let timestamp = input.timestamp.unwrap_or_else(now_myt);
     let log = sqlx::query_as::<_, RoomAccessLog>(
         r#"
         INSERT INTO roomaccesslog ("RoomID", "StudID", "StaffID", "Status", "Timestamp")
@@ -146,5 +152,29 @@ mod tests {
         let iso_json = r#"{"room_id":1,"status":0,"timestamp":"2026-12-05T08:30:00Z"}"#;
         let parsed_iso: CreateAccessLogInput = serde_json::from_str(iso_json).expect("iso ts");
         assert!(parsed_iso.timestamp.is_some());
+    }
+
+    #[test]
+    fn room_access_log_serializes_with_pascal_case_keys() {
+        let log = RoomAccessLog {
+            rma_id: 7,
+            room_id: 2,
+            stud_id: Some("stud1".to_string()),
+            staff_id: None,
+            status: 1,
+            timestamp: now_myt(),
+        };
+        let value = serde_json::to_value(&log).expect("serialize access log");
+        let obj = value.as_object().expect("json object");
+        for key in [
+            "rmaID",
+            "RoomID",
+            "StudID",
+            "StaffID",
+            "Status",
+            "Timestamp",
+        ] {
+            assert!(obj.contains_key(key), "missing expected key {key}");
+        }
     }
 }

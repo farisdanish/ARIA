@@ -3,10 +3,10 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use chrono::Utc;
 use serde::Deserialize;
 
 use crate::{
+    config::now_myt,
     domain::room::{
         CreateRoomInput, Room, UpdateRoomInput, create_room as create_room_domain,
         delete_room as delete_room_domain, get_room_by_id, list_rooms_with_status,
@@ -26,12 +26,7 @@ pub async fn list_rooms(
     State(state): State<AppState>,
     Query(query): Query<RoomListQuery>,
 ) -> Result<Json<Vec<Room>>, AppError> {
-    let rooms = list_rooms_with_status(
-        &state.db,
-        query.room_type.as_deref(),
-        Utc::now().naive_utc(),
-    )
-    .await?;
+    let rooms = list_rooms_with_status(&state.db, query.room_type.as_deref(), now_myt()).await?;
     Ok(Json(rooms))
 }
 

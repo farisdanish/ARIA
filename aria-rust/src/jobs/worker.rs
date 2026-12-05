@@ -8,7 +8,7 @@ use redis::streams::{StreamReadOptions, StreamReadReply};
 use tokio::sync::watch;
 
 use crate::{
-    config::AppConfig,
+    config::{AppConfig, now_myt},
     error::AppError,
     jobs::queue::{
         CONSUMER_GROUP, DLQ_STREAM, JobPayload, MAIN_STREAM, MAX_RETRIES, ensure_consumer_group,
@@ -75,6 +75,36 @@ pub async fn process_job(state: &AppState, payload: &JobPayload) -> Result<(), A
             granted,
             event_key,
         } => {
+            if *granted && let Some(uid) = actor_id.as_deref() {
+                let room_name: Option<String> =
+                    sqlx::query_scalar(r#"SELECT "RoomName" FROM roomlist WHERE "RoomID" = $1"#)
+                        .bind(*room_id)
+                        .fetch_optional(&state.db)
+                        .await?;
+
+                let user_info: Option<(String, String)> = sqlx::query_as(
+                    r#"SELECT "StudName", "StudEmail" FROM student WHERE "StudID" = $1"#,
+                )
+                .bind(uid)
+                .fetch_optional(&state.db)
+                .await?
+                .or(sqlx::query_as(
+                    r#"SELECT "StaffName", "StaffEmail" FROM staff WHERE "StaffID" = $1"#,
+                )
+                .bind(uid)
+                .fetch_optional(&state.db)
+                .await?);
+
+                if let (Some(room_name), Some((user_name, email))) = (room_name, user_info) {
+                    let ts = now_myt().format("%Y-%m-%d %H:%M:%S");
+                    let subject = format!("Room Access Notification at {room_name} Issued");
+                    let body = format!(
+                        "You ({user_name}) have just been cleared to enter room: {room_name} at {ts}"
+                    );
+                    send_email_job(&state.config, &email, &subject, &body).await?;
+                }
+            }
+
             tracing::info!(
                 room_id = room_id,
                 actor_id = ?actor_id,

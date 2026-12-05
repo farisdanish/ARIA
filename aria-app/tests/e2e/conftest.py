@@ -1,9 +1,11 @@
 """Playwright E2E configuration and fixtures."""
 import os
 import socket
+import subprocess
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from flask import Flask
@@ -59,7 +61,49 @@ def live_server():
     time.sleep(0.5)
 
     base_url = f"http://127.0.0.1:{port}"
+    rust_proc = None
+    rust_bin = os.environ.get("E2E_PROXY_RUST_BIN")
+    if rust_bin:
+        rust_port = get_free_port()
+        static_dir = str(Path(__file__).resolve().parents[2] / "website" / "static")
+        rust_env = {
+            **os.environ,
+            "APP_HOST": "127.0.0.1",
+            "APP_PORT": str(rust_port),
+            "DATABASE_URL": os.environ.get(
+                "E2E_RUST_DATABASE_URL",
+                "postgresql://aria:aria@127.0.0.1:5432/aria_parity_rust",
+            ),
+            "VALKEY_URL": os.environ.get("E2E_RUST_VALKEY_URL", "redis://127.0.0.1:6379/2"),
+            "FLASK_UPSTREAM_URL": base_url,
+            "STATIC_DIR": static_dir,
+            "SKIP_BACKGROUND_WORKERS": "1",
+            "TZ": os.environ.get("TZ", "Asia/Kuala_Lumpur"),
+        }
+        rust_proc = subprocess.Popen(
+            [rust_bin],
+            env=rust_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        # Wait for Rust /health/live to bind
+        deadline = time.time() + 10.0
+        while time.time() < deadline:
+            try:
+                with socket.create_connection(("127.0.0.1", rust_port), timeout=0.2):
+                    break
+            except OSError:
+                time.sleep(0.1)
+        base_url = f"http://127.0.0.1:{rust_port}"
+
     yield {"app": app, "base_url": base_url, "port": port}
+
+    if rust_proc is not None:
+        rust_proc.terminate()
+        try:
+            rust_proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            rust_proc.kill()
 
     server_thread.shutdown()
     if os.path.exists(temp_db.name):

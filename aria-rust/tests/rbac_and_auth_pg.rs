@@ -244,7 +244,113 @@ async fn rbac_matrix_and_session_lifecycle() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
-    // 7. Logout revokes session; /api/auth/me returns 401 afterwards.
+    // 7b. Admin REST API endpoints (/api/studentlist, /api/students/{id}, /api/stafflist, /api/RoomBookings/{id}).
+    let admin_login = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/auth/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    serde_json::json!({"user_id": "RBAC_ADMIN_1", "password": "secret123"})
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(admin_login.status(), StatusCode::OK);
+    let admin_body: serde_json::Value =
+        serde_json::from_slice(&admin_login.into_body().collect().await.unwrap().to_bytes())
+            .unwrap();
+    let admin_token = admin_body["token"]
+        .as_str()
+        .expect("admin token")
+        .to_string();
+
+    // Device token rejected on /api/studentlist (401); student rejected (403); admin allowed (200).
+    let dev_studs = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/studentlist")
+                .header(header::AUTHORIZATION, format!("Bearer {device_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(dev_studs.status(), StatusCode::UNAUTHORIZED);
+
+    let stud_studs = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/studentlist")
+                .header(header::AUTHORIZATION, format!("Bearer {stud1_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(stud_studs.status(), StatusCode::FORBIDDEN);
+
+    let admin_stud = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/students/RBAC_STUD_1")
+                .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(admin_stud.status(), StatusCode::OK);
+    let stud_json: serde_json::Value =
+        serde_json::from_slice(&admin_stud.into_body().collect().await.unwrap().to_bytes())
+            .unwrap();
+    assert_eq!(stud_json["StudID"], "RBAC_STUD_1");
+    assert!(stud_json.get("StudPassword").is_none());
+
+    let missing_stud = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/students/DOES_NOT_EXIST")
+                .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing_stud.status(), StatusCode::NOT_FOUND);
+
+    let admin_booking = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/RoomBookings/{}", stud2_booking.rbook_id))
+                .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(admin_booking.status(), StatusCode::OK);
+    let booking_json: serde_json::Value = serde_json::from_slice(
+        &admin_booking
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes(),
+    )
+    .unwrap();
+    assert_eq!(booking_json["RBookID"], stud2_booking.rbook_id);
+
+    // 8. Logout revokes session; /api/auth/me returns 401 afterwards.
     let resp = app
         .clone()
         .oneshot(

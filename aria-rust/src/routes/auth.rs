@@ -1,8 +1,16 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::StatusCode,
+};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::{
-    domain::auth::{AuthenticatedUser, authenticate_user},
+    domain::auth::{
+        AuthenticatedUser, RegisterUserInput, authenticate_user, is_user_id_available,
+        register_user,
+    },
     error::AppError,
     middleware::auth::{AuthUser, create_session, revoke_session},
     state::AppState,
@@ -42,4 +50,27 @@ pub async fn logout(State(state): State<AppState>, auth: AuthUser) -> Result<Sta
 
 pub async fn me(auth: AuthUser) -> Json<AuthenticatedUser> {
     Json(auth.user)
+}
+
+pub async fn register(
+    State(state): State<AppState>,
+    Json(payload): Json<RegisterUserInput>,
+) -> Result<(StatusCode, Json<AuthenticatedUser>), AppError> {
+    let user = register_user(&state.db, payload).await?;
+    Ok((StatusCode::CREATED, Json(user)))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CheckIdQuery {
+    pub user_id: Option<String>,
+    pub id: Option<String>,
+}
+
+pub async fn check_id(
+    State(state): State<AppState>,
+    Query(query): Query<CheckIdQuery>,
+) -> Result<Json<Value>, AppError> {
+    let candidate = query.user_id.or(query.id).unwrap_or_default();
+    let available = is_user_id_available(&state.db, &candidate).await?;
+    Ok(Json(json!({ "available": available })))
 }
