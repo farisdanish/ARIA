@@ -19,8 +19,10 @@ pub struct AppConfig {
     pub database_url: String,
     pub valkey_url: String,
     pub device_api_token: String,
+    pub allow_legacy_device_token: bool,
     pub session_ttl_secs: u64,
     pub ml_service_url: String,
+    pub ml_internal_token: String,
     pub ml_timeout_ms: u64,
     pub faces_db_path: String,
     pub faces_db_file: String,
@@ -35,6 +37,8 @@ pub struct AppConfig {
     pub templates_dir: String,
     pub skip_background_workers: bool,
     pub rate_limit_enabled: bool,
+    pub cookie_secure: bool,
+    pub metrics_token: Option<String>,
     pub otel_endpoint: Option<String>,
 }
 
@@ -46,8 +50,10 @@ impl Default for AppConfig {
             database_url: String::new(),
             valkey_url: "redis://127.0.0.1:6379/0".to_string(),
             device_api_token: String::new(),
+            allow_legacy_device_token: true,
             session_ttl_secs: 86_400,
             ml_service_url: "http://127.0.0.1:8002".to_string(),
+            ml_internal_token: String::new(),
             ml_timeout_ms: 5_000,
             faces_db_path: "../aria-app/website/static/MalaysianFacesDB".to_string(),
             faces_db_file: "../aria-app/instance/registered-faces-db.npz".to_string(),
@@ -63,6 +69,8 @@ impl Default for AppConfig {
             templates_dir: "./templates".to_string(),
             skip_background_workers: false,
             rate_limit_enabled: false,
+            cookie_secure: true,
+            metrics_token: None,
             otel_endpoint: None,
         }
     }
@@ -87,6 +95,9 @@ impl AppConfig {
         let valkey_url =
             env::var("VALKEY_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379/0".to_string());
         let device_api_token = env::var("DEVICE_API_TOKEN").unwrap_or_default();
+        let allow_legacy_device_token = env::var("ALLOW_LEGACY_DEVICE_TOKEN")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+            .unwrap_or(false);
         let session_ttl_secs = env::var("SESSION_TTL_SECS")
             .unwrap_or_else(|_| "86400".to_string())
             .parse::<u64>()
@@ -94,6 +105,7 @@ impl AppConfig {
 
         let ml_service_url =
             env::var("ML_SERVICE_URL").unwrap_or_else(|_| "http://127.0.0.1:8002".to_string());
+        let ml_internal_token = env::var("ML_INTERNAL_TOKEN").unwrap_or_default();
         let ml_timeout_ms = env::var("ML_TIMEOUT_MS")
             .unwrap_or_else(|_| "5000".to_string())
             .parse::<u64>()
@@ -125,6 +137,10 @@ impl AppConfig {
         let rate_limit_enabled = env::var("RATE_LIMIT_ENABLED")
             .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
             .unwrap_or(true);
+        let cookie_secure = env::var("COOKIE_SECURE")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+            .unwrap_or(true);
+        let metrics_token = non_empty_env("METRICS_TOKEN");
         let otel_endpoint = non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT");
 
         Ok(Self {
@@ -133,8 +149,10 @@ impl AppConfig {
             database_url,
             valkey_url,
             device_api_token,
+            allow_legacy_device_token,
             session_ttl_secs,
             ml_service_url,
+            ml_internal_token,
             ml_timeout_ms,
             faces_db_path,
             faces_db_file,
@@ -149,6 +167,8 @@ impl AppConfig {
             templates_dir,
             skip_background_workers,
             rate_limit_enabled,
+            cookie_secure,
+            metrics_token,
             otel_endpoint,
         })
     }

@@ -10,16 +10,26 @@ use serde_json::json;
 use crate::state::AppState;
 
 fn client_ip(req: &Request) -> String {
-    if let Some(xff) = req
-        .headers()
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
+    let peer_ip = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .map(|ci| ci.0.ip());
+
+    let trust_xff = peer_ip.map(|ip| ip.is_loopback()).unwrap_or(false);
+    if trust_xff
+        && let Some(xff) = req
+            .headers()
+            .get("x-forwarded-for")
+            .and_then(|v| v.to_str().ok())
         && let Some(first) = xff.split(',').next().map(str::trim)
         && !first.is_empty()
     {
         return first.to_string();
     }
-    "127.0.0.1".to_string()
+
+    peer_ip
+        .map(|ip| ip.to_string())
+        .unwrap_or_else(|| "127.0.0.1".to_string())
 }
 
 fn route_bucket(path: &str) -> (&'static str, u64, u64) {

@@ -66,6 +66,10 @@ pub async fn create_session(
         .await
         .map_err(|e| AppError::Internal(format!("valkey session write error: {e}")))?;
 
+    let index_key = format!("aria:api_sessions:{}:{}", user.role.as_str(), user.user_id);
+    let _: redis::RedisResult<i64> = conn.sadd(&index_key, &key).await;
+    let _: redis::RedisResult<bool> = conn.expire(&index_key, state.session_ttl_secs as i64).await;
+
     Ok(token)
 }
 
@@ -156,9 +160,27 @@ impl FromRequestParts<AppState> for AdminUser {
     }
 }
 
-/// Extractor requiring a valid `DEVICE_API_TOKEN` (`Authorization: Bearer <device_token>`).
+/// Extractor requiring a valid per-device hashed token (`device_tokens` table)
+/// or an explicitly enabled legacy `DEVICE_API_TOKEN`.
 #[derive(Debug, Clone, Copy)]
-pub struct DeviceAuth;
+pub struct DeviceAuth {
+    pub room_id: Option<i32>,
+    pub token_id: Option<i32>,
+}
+
+impl DeviceAuth {
+    /// Enforce that a room-bound device token matches the requested `target_room_id`.
+    pub fn ensure_room(&self, target_room_id: i32) -> Result<(), AppError> {
+        if let Some(bound_room_id) = self.room_id
+            && bound_room_id != target_room_id
+        {
+            return Err(AppError::Forbidden(format!(
+                "device token is bound to room {bound_room_id}, not room {target_room_id}"
+            )));
+        }
+        Ok(())
+    }
+}
 
 impl FromRequestParts<AppState> for DeviceAuth {
     type Rejection = AppError;
@@ -170,11 +192,34 @@ impl FromRequestParts<AppState> for DeviceAuth {
         let token = extract_bearer_token(parts)
             .ok_or_else(|| AppError::Unauthorized("missing device bearer token".to_string()))?;
 
-        if !constant_time_eq(token, &state.device_api_token) {
-            return Err(AppError::Unauthorized("invalid device token".to_string()));
+        let token_hash = sha256_hex(token);
+        if let Ok(Some((id, room_id))) = sqlx::query_as::<_, (i32, i32)>(
+            r#"
+            SELECT id, room_id
+            FROM device_tokens
+            WHERE token_hash = $1 AND revoked_at IS NULL
+            "#,
+        )
+        .bind(&token_hash)
+        .fetch_optional(&state.db)
+        .await
+        {
+            return Ok(Self {
+                room_id: Some(room_id),
+                token_id: Some(id),
+            });
         }
 
-        Ok(Self)
+        if state.config.allow_legacy_device_token
+            && constant_time_eq(token, &state.device_api_token)
+        {
+            return Ok(Self {
+                room_id: None,
+                token_id: None,
+            });
+        }
+
+        Err(AppError::Unauthorized("invalid device token".to_string()))
     }
 }
 
