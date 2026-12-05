@@ -4,7 +4,9 @@ use lettre::{
     AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
     transport::smtp::authentication::Credentials,
 };
-use redis::streams::{StreamAutoClaimOptions, StreamAutoClaimReply, StreamId, StreamReadOptions, StreamReadReply};
+use redis::streams::{
+    StreamAutoClaimOptions, StreamAutoClaimReply, StreamId, StreamReadOptions, StreamReadReply,
+};
 use tokio::sync::watch;
 
 use crate::{
@@ -154,9 +156,7 @@ async fn process_stream_entry(
                     false
                 };
 
-                if !already_delivered
-                    && let Err(err) = process_job(state, &job).await
-                {
+                if !already_delivered && let Err(err) = process_job(state, &job).await {
                     let next_attempts = attempts + 1;
                     let xadd_res: redis::RedisResult<String> = if next_attempts >= MAX_RETRIES {
                         tracing::error!(

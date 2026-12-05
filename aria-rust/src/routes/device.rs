@@ -283,7 +283,9 @@ pub async fn post_device_access_event(
             room_id = log.room_id,
             "Failed to enqueue access event notification job"
         );
-        state.metrics.record_job("access_event_notify", "enqueue_error");
+        state
+            .metrics
+            .record_job("access_event_notify", "enqueue_error");
     }
 
     Ok((StatusCode::CREATED, Json(log)).into_response())
@@ -315,14 +317,14 @@ pub async fn recognize_frame(
         req_builder = req_builder.bearer_auth(&state.config.ml_internal_token);
     }
     let resp = req_builder.send().await.map_err(|err| {
-            if err.is_timeout() {
-                state.metrics.record_ml("timeout");
-                AppError::GatewayTimeout("face recognition service timed out".to_string())
-            } else {
-                state.metrics.record_ml("error");
-                AppError::BadGateway(format!("face recognition service unreachable: {err}"))
-            }
-        })?;
+        if err.is_timeout() {
+            state.metrics.record_ml("timeout");
+            AppError::GatewayTimeout("face recognition service timed out".to_string())
+        } else {
+            state.metrics.record_ml("error");
+            AppError::BadGateway(format!("face recognition service unreachable: {err}"))
+        }
+    })?;
 
     if !resp.status().is_success() {
         state.metrics.record_ml("error");

@@ -76,7 +76,9 @@ pub fn build_template_env(
         if with_categories {
             let pairs: Vec<Value> = flashes
                 .iter()
-                .map(|(cat, msg)| Value::from(vec![Value::from(cat.as_str()), Value::from(msg.as_str())]))
+                .map(|(cat, msg)| {
+                    Value::from(vec![Value::from(cat.as_str()), Value::from(msg.as_str())])
+                })
                 .collect();
             Value::from(pairs)
         } else {
@@ -101,11 +103,7 @@ pub fn render_template_with_request<S: Serialize>(
     csrf_token_val: &str,
     flashes: &[(String, String)],
 ) -> Result<String, AppError> {
-    let env = build_template_env(
-        templates_dir,
-        csrf_token_val.to_string(),
-        flashes.to_vec(),
-    );
+    let env = build_template_env(templates_dir, csrf_token_val.to_string(), flashes.to_vec());
     let tmpl = env
         .get_template(name)
         .map_err(|e| AppError::Internal(format!("template load error ({name}): {e}")))?;

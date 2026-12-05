@@ -22,15 +22,13 @@ use crate::{
             CreateRoomInput, RoomStatus, UpdateRoomInput, create_room, delete_room, update_room,
         },
         supporting::{
-            CreateAnnouncementInput, CreateFeedbackInput, CreateReportInput,
-            clear_demo_visit_logs, create_announcement, create_feedback, create_report,
-            delete_access_log, delete_demo_visit_log, delete_report,
+            CreateAnnouncementInput, CreateFeedbackInput, CreateReportInput, clear_demo_visit_logs,
+            create_announcement, create_feedback, create_report, delete_access_log,
+            delete_demo_visit_log, delete_report,
         },
     },
     error::AppError,
-    middleware::web_session::{
-        WebSessionRecord, load_web_session, push_flash, verify_csrf_token,
-    },
+    middleware::web_session::{WebSessionRecord, load_web_session, push_flash, verify_csrf_token},
     state::AppState,
 };
 
@@ -197,7 +195,13 @@ pub async fn stud_register_post(
     let p1 = f.get("StudPassword1").cloned().unwrap_or_default();
     let p2 = f.get("StudPassword2").cloned().unwrap_or_default();
     if p1 != p2 || p1.len() < 6 {
-        let _ = push_flash(&state, &jar, "error", "Passwords must match and be at least 6 characters.").await;
+        let _ = push_flash(
+            &state,
+            &jar,
+            "error",
+            "Passwords must match and be at least 6 characters.",
+        )
+        .await;
         return Ok(Redirect::to("/studRegister").into_response());
     }
     let input = RegisterUserInput {
@@ -210,7 +214,13 @@ pub async fn stud_register_post(
     };
     match register_user(&state.db, input).await {
         Ok(_) => {
-            let _ = push_flash(&state, &jar, "success", "Registration submitted. Awaiting admin approval.").await;
+            let _ = push_flash(
+                &state,
+                &jar,
+                "success",
+                "Registration submitted. Awaiting admin approval.",
+            )
+            .await;
             Ok(Redirect::to("/login").into_response())
         }
         Err(err) => {
@@ -230,7 +240,13 @@ pub async fn staff_register_post(
     let p1 = f.get("StaffPassword1").cloned().unwrap_or_default();
     let p2 = f.get("StaffPassword2").cloned().unwrap_or_default();
     if p1 != p2 || p1.len() < 6 {
-        let _ = push_flash(&state, &jar, "error", "Passwords must match and be at least 6 characters.").await;
+        let _ = push_flash(
+            &state,
+            &jar,
+            "error",
+            "Passwords must match and be at least 6 characters.",
+        )
+        .await;
         return Ok(Redirect::to("/staffRegister").into_response());
     }
     let input = RegisterUserInput {
@@ -243,7 +259,13 @@ pub async fn staff_register_post(
     };
     match register_user(&state.db, input).await {
         Ok(_) => {
-            let _ = push_flash(&state, &jar, "success", "Staff registration submitted. Awaiting admin approval.").await;
+            let _ = push_flash(
+                &state,
+                &jar,
+                "success",
+                "Staff registration submitted. Awaiting admin approval.",
+            )
+            .await;
             Ok(Redirect::to("/login").into_response())
         }
         Err(err) => {
@@ -376,7 +398,10 @@ pub async fn cancel_room_booking_post(
     cancel_room_booking(&state.db, booking_id, &sess.user).await?;
     Ok((
         StatusCode::OK,
-        [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
+        [(
+            axum::http::header::HeaderName::from_static("hx-refresh"),
+            "true",
+        )],
         Html("<span class=\"text-xs text-slate-500\">Cancelled</span>".to_string()),
     )
         .into_response())
@@ -394,7 +419,10 @@ pub async fn cancel_event_booking_post(
     cancel_event_booking(&state.db, booking_id, &sess.user).await?;
     Ok((
         StatusCode::OK,
-        [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
+        [(
+            axum::http::header::HeaderName::from_static("hx-refresh"),
+            "true",
+        )],
         Html("<span class=\"text-xs text-slate-500\">Cancelled</span>".to_string()),
     )
         .into_response())
@@ -538,7 +566,10 @@ pub async fn manage_announcements_post(
     if headers.contains_key("hx-request") {
         return Ok((
             StatusCode::OK,
-            [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
+            [(
+                axum::http::header::HeaderName::from_static("hx-refresh"),
+                "true",
+            )],
             Html("<div class=\"text-sm text-emerald-700\">Announcement posted.</div>".to_string()),
         )
             .into_response());
@@ -639,10 +670,19 @@ pub async fn register_face_upload_post(
     let (f, file_bytes) = parse_form_or_multipart(&headers, &body);
     let _sess = require_session_csrf(&state, &jar, &headers, &f).await?;
     let Some(bytes) = file_bytes else {
-        let _ = push_flash(&state, &jar, "error", "Please select a face image to upload.").await;
+        let _ = push_flash(
+            &state,
+            &jar,
+            "error",
+            "Please select a face image to upload.",
+        )
+        .await;
         return Ok(Redirect::to("/register_face").into_response());
     };
-    let url = format!("{}/ml/embed", state.config.ml_service_url.trim_end_matches('/'));
+    let url = format!(
+        "{}/ml/embed",
+        state.config.ml_service_url.trim_end_matches('/')
+    );
     let mut req = state
         .http_client
         .post(&url)
@@ -652,10 +692,22 @@ pub async fn register_face_upload_post(
     }
     match req.send().await {
         Ok(resp) if resp.status().is_success() => {
-            let _ = push_flash(&state, &jar, "success", "Face image processed successfully.").await;
+            let _ = push_flash(
+                &state,
+                &jar,
+                "success",
+                "Face image processed successfully.",
+            )
+            .await;
         }
         _ => {
-            let _ = push_flash(&state, &jar, "error", "Face ML service unavailable or no face detected.").await;
+            let _ = push_flash(
+                &state,
+                &jar,
+                "error",
+                "Face ML service unavailable or no face detected.",
+            )
+            .await;
         }
     }
     Ok(Redirect::to("/register_face").into_response())
@@ -669,7 +721,10 @@ pub async fn train_data_post(
 ) -> Result<Response, AppError> {
     let (f, _) = parse_form_or_multipart(&headers, &body);
     let _sess = require_admin_csrf(&state, &jar, &headers, &f).await?;
-    let url = format!("{}/ml/train", state.config.ml_service_url.trim_end_matches('/'));
+    let url = format!(
+        "{}/ml/train",
+        state.config.ml_service_url.trim_end_matches('/')
+    );
     let mut req = state.http_client.post(&url).json(&serde_json::json!({}));
     if !state.config.ml_internal_token.is_empty() {
         req = req.bearer_auth(&state.config.ml_internal_token);
@@ -679,7 +734,13 @@ pub async fn train_data_post(
             let _ = push_flash(&state, &jar, "success", "Face model training completed.").await;
         }
         _ => {
-            let _ = push_flash(&state, &jar, "error", "Face model training failed or ML service unavailable.").await;
+            let _ = push_flash(
+                &state,
+                &jar,
+                "error",
+                "Face model training failed or ML service unavailable.",
+            )
+            .await;
         }
     }
     Ok(Redirect::to("/ManageFaces").into_response())
