@@ -76,8 +76,9 @@ services:
     restart: always
     environment:
       - TZ=Asia/Kuala_Lumpur
+      - ML_INTERNAL_TOKEN=${ML_INTERNAL_TOKEN:-}
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
     networks:
       - aria-network
 

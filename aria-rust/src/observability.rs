@@ -111,7 +111,7 @@ pub async fn track_http_metrics(
         .extensions()
         .get::<MatchedPath>()
         .map(|p| p.as_str().to_string())
-        .unwrap_or_else(|| req.uri().path().to_string());
+        .unwrap_or_else(|| "<unmatched>".to_string());
 
     let response = next.run(req).await;
     let status = response.status().as_u16();
@@ -144,7 +144,21 @@ pub async fn attach_security_headers(req: Request, next: Next) -> Response {
     response
 }
 
-pub async fn metrics_handler(State(state): State<AppState>) -> impl IntoResponse {
+pub async fn metrics_handler(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if let Some(expected) = state.config.metrics_token.as_deref() {
+        let provided = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .map(str::trim)
+            .unwrap_or("");
+        if !crate::middleware::auth::constant_time_eq(provided, expected) {
+            return (StatusCode::UNAUTHORIZED, "unauthorized").into_response();
+        }
+    }
     let body = state.metrics.encode_metrics();
     (
         StatusCode::OK,
@@ -154,6 +168,7 @@ pub async fn metrics_handler(State(state): State<AppState>) -> impl IntoResponse
         )],
         body,
     )
+        .into_response()
 }
 
 /// Initialize structured JSON tracing with optional OTLP endpoint hook.
