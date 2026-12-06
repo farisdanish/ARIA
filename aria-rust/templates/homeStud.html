@@ -193,6 +193,9 @@
   </div>
 </div>
 
+{% endblock %}
+
+{% block custom_scripts %}
 <!-- Calendar Script -->
 <script>
   function getDateWithoutTime(dt) {
@@ -223,12 +226,11 @@
     activeSelector.dispatchEvent(new Event('change'));
   }
 
-  document.addEventListener('DOMContentLoaded', function() {
-    (function initCalendar() {
-      if (typeof FullCalendar === 'undefined') {
-        setTimeout(initCalendar, 100);
-        return;
-      }
+  function initCalendar() {
+    if (typeof FullCalendar === 'undefined') {
+      setTimeout(initCalendar, 100);
+      return;
+    }
       const selector1 = document.querySelector("#nroomSelector");
       const selector2 = document.querySelector("#eroomSelector");
       const selector3 = document.querySelector("#BookTypeSelector");
@@ -265,14 +267,14 @@
             successCallback([
               {% for row in roombookings %}
                 {
-                  id: '{{ row.RBookID }}',
-                  title: '{{ row.StudID if row.StudID else row.StaffID }}',
-                  start: '{{ row.Start }}',
-                  end: '{{ row.End }}',
-                  description: '{{ row.Purpose }}',
+                  id: {{ row.RBookID|tojson }},
+                  title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
+                  start: {{ row.Start|tojson }},
+                  end: {{ row.End|tojson }},
+                  description: {{ (row.Purpose or '')|tojson }},
                   extendedProps: {
-                    location: '{{ row.RoomID }}',
-                    status: '{{ row.RBookStatus }}'
+                    location: {{ row.RoomID|tojson }},
+                    status: {{ (row.RBookStatus or '')|tojson }}
                   }
                 },
               {% endfor %}
@@ -281,14 +283,14 @@
             successCallback([
               {% for row in eventbookings %}
                 {
-                  id: '{{ row.EBookID }}',
-                  title: '{{ row.StudID if row.StudID else row.StaffID }}',
-                  start: '{{ row.Start }}',
-                  end: '{{ row.End }}',
-                  description: '{{ row.Purpose }}',
+                  id: {{ row.EBookID|tojson }},
+                  title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
+                  start: {{ row.Start|tojson }},
+                  end: {{ row.End|tojson }},
+                  description: {{ (row.Purpose or '')|tojson }},
                   extendedProps: {
-                    location: '{{ row.RoomID }}',
-                    status: '{{ row.EBookStatus }}'
+                    location: {{ row.RoomID|tojson }},
+                    status: {{ (row.EBookStatus or '')|tojson }}
                   }
                 },
               {% endfor %}
@@ -329,7 +331,12 @@
       if (selector1) selector1.addEventListener('change', () => calendar.refetchEvents());
       if (selector2) selector2.addEventListener('change', () => calendar.refetchEvents());
       if (selector3) selector3.addEventListener('change', () => calendar.refetchEvents());
-    })();
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCalendar);
+  } else {
+    initCalendar();
+  }
 </script>
 {% endblock %}

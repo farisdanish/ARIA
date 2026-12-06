@@ -11,7 +11,7 @@
     <p class="text-sm text-slate-500 mt-1">Register for faculty, administration, and department room management.</p>
   </div>
 
-  <form method="POST" hx-boost="true" class="space-y-4" x-data="{ showPass1: false, showPass2: false }">
+  <form method="POST" class="space-y-4" x-data="{ showPass1: false, showPass2: false }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
     <!-- Staff ID -->
