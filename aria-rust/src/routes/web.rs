@@ -271,7 +271,9 @@ pub async fn my_bookings(
     } else {
         "studBookings.html"
     };
-    Ok(render_page(&state, tpl, ctx)?.into_response())
+    Ok(render_page_for_session(&state, &jar, Some(&sess), tpl, ctx)
+        .await?
+        .into_response())
 }
 
 pub async fn admin_dashboard(
@@ -297,7 +299,11 @@ pub async fn admin_dashboard(
     ctx["rbookings"] = json!(rbookings);
     ctx["total_rooms"] = json!(rooms.len());
     ctx["active_bookings_count"] = json!(rbookings.len());
-    Ok(render_page(&state, "homeAdmin.html", ctx)?.into_response())
+    Ok(
+        render_page_for_session(&state, &jar, Some(&sess), "homeAdmin.html", ctx)
+            .await?
+            .into_response(),
+    )
 }
 
 pub async fn admin_page_with_data(
@@ -524,18 +530,29 @@ pub async fn toast_partial(
 }
 pub async fn demo_page(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
-    Ok(render_page(
+    Ok(render_page_for_session(
         &s,
+        &jar,
+        sess.as_ref(),
         "demo.html",
         base_ctx("/demo", sess.as_ref().map(|x| &x.user)),
-    )?
+    )
+    .await?
     .into_response())
 }
 pub async fn profile_page(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
     let Some(sess) = load_web_session(&s, &jar).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
-    Ok(render_page(&s, "profile.html", base_ctx("/profile", Some(&sess.user)))?.into_response())
+    Ok(render_page_for_session(
+        &s,
+        &jar,
+        Some(&sess),
+        "profile.html",
+        base_ctx("/profile", Some(&sess.user)),
+    )
+    .await?
+    .into_response())
 }
 pub async fn feedback_page(
     State(s): State<AppState>,
@@ -544,18 +561,29 @@ pub async fn feedback_page(
     let Some(sess) = load_web_session(&s, &jar).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
-    Ok(render_page(&s, "Feedback.html", base_ctx("/feedback", Some(&sess.user)))?.into_response())
+    Ok(render_page_for_session(
+        &s,
+        &jar,
+        Some(&sess),
+        "Feedback.html",
+        base_ctx("/feedback", Some(&sess.user)),
+    )
+    .await?
+    .into_response())
 }
 pub async fn checkin_qr_page(
     State(s): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
-    Ok(render_page(
+    Ok(render_page_for_session(
         &s,
+        &jar,
+        sess.as_ref(),
         "checkin_qr.html",
         base_ctx("/checkin/qr", sess.as_ref().map(|x| &x.user)),
-    )?
+    )
+    .await?
     .into_response())
 }
 pub async fn ui_pulse() -> Json<Value> {
