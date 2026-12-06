@@ -250,6 +250,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/register_face", get(routes::web::register_face_page))
         .route("/rooms/discovery", get(routes::web::rooms_discovery))
         .route("/announcements/feed", get(routes::web::announcements_feed))
+        .route(
+            "/announcements/view/{id}",
+            get(routes::web::announcement_view),
+        )
         .route("/filter-bookings", get(routes::web::filter_bookings))
         .route("/toast-partial", get(routes::web::toast_partial))
         .route("/demo", get(routes::web::demo_page))

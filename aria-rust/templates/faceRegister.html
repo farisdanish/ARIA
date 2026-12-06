@@ -31,18 +31,17 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <!-- Option 1: Live Scanner -->
-      <div @click="mode = 'scanner'; startScannerMode()"
-           class="aria-card p-8 text-center cursor-pointer hover:border-blue-500 hover:shadow-lg transition group">
-        <div class="w-20 h-20 rounded-3xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-5 text-2xl group-hover:scale-105 transition shadow-xs">
+      <!-- Option 1: Live Scanner (temporarily disabled until /process_scanner_frame is wired in aria-rust) -->
+      <div class="aria-card p-8 text-center opacity-60 cursor-not-allowed">
+        <div class="w-20 h-20 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-5 text-2xl shadow-xs">
           <i class="fa fa-camera"></i>
         </div>
-        <h3 class="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition">Live Camera Scanner</h3>
+        <h3 class="text-lg font-bold text-slate-700">Live Camera Scanner</h3>
         <p class="text-xs text-slate-500 mt-2 mb-6 leading-relaxed">
-          Recommended for highest accuracy. Uses your device camera to capture consecutive multi-angle enrollment frames.
+          Temporarily unavailable during backend migration. Please use Gallery Photo Upload.
         </p>
-        <button type="button" class="aria-btn-primary w-full py-2.5 text-xs">
-          Start Live Scanner
+        <button type="button" disabled class="aria-btn-secondary w-full py-2.5 text-xs cursor-not-allowed">
+          Unavailable — Use Photo Upload
         </button>
       </div>
 

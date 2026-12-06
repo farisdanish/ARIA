@@ -458,6 +458,28 @@ pub async fn announcements_feed(
     .or_else(|_| render_page(&s, "home.html", ctx))?
     .into_response())
 }
+pub async fn announcement_view(
+    State(s): State<AppState>,
+    jar: CookieJar,
+    axum::extract::Path(id): axum::extract::Path<i32>,
+) -> Result<Response, AppError> {
+    let sess = load_web_session(&s, &jar).await.ok().flatten();
+    let announcements = list_announcements(&s.db).await.unwrap_or_default();
+    let Some(ann) = announcements.into_iter().find(|a| a.announce_id == id) else {
+        return Err(AppError::NotFound("Announcement not found".into()));
+    };
+    let mut ctx = base_ctx("/announcements/view", sess.as_ref().map(|x| &x.user));
+    ctx["announcement"] = json!(ann);
+    Ok(render_page_for_session(
+        &s,
+        &jar,
+        sess.as_ref(),
+        "partials/_announcement_modal_content.html",
+        ctx,
+    )
+    .await?
+    .into_response())
+}
 pub async fn filter_bookings(
     State(s): State<AppState>,
     jar: CookieJar,
