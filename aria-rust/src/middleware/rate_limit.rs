@@ -43,7 +43,7 @@ fn route_bucket(path: &str) -> (&'static str, u64, u64) {
     } else if path.starts_with("/demo/") {
         ("demo", 10, 60)
     } else {
-        ("default", 50, 3600)
+        ("default", 120, 60)
     }
 }
 
@@ -62,6 +62,7 @@ pub async fn enforce_rate_limit(
     if path == "/health/live"
         || path == "/health/ready"
         || path == "/metrics"
+        || path == "/api/ui/pulse"
         || path.starts_with("/static/")
     {
         return next.run(req).await;
@@ -100,4 +101,40 @@ pub async fn enforce_rate_limit(
     }
 
     next.run(req).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+
+    #[test]
+    fn trusts_xff_only_from_loopback_peer() {
+        let mut req = Request::builder()
+            .uri("/")
+            .header("x-forwarded-for", "203.0.113.10, 10.0.0.1")
+            .body(Body::empty())
+            .unwrap();
+        req.extensions_mut().insert(axum::extract::ConnectInfo(
+            SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 44321),
+        ));
+        assert_eq!(client_ip(&req), "203.0.113.10");
+
+        let mut external = Request::builder()
+            .uri("/")
+            .header("x-forwarded-for", "203.0.113.10")
+            .body(Body::empty())
+            .unwrap();
+        external.extensions_mut().insert(axum::extract::ConnectInfo(
+            SocketAddr::new(IpAddr::V4(Ipv4Addr::new(198, 51, 100, 5)), 44321),
+        ));
+        assert_eq!(client_ip(&external), "198.51.100.5");
+    }
+
+    #[test]
+    fn default_bucket_allows_normal_browsing() {
+        assert_eq!(route_bucket("/"), ("default", 120, 60));
+        assert_eq!(route_bucket("/login"), ("login", 10, 60));
+    }
 }
