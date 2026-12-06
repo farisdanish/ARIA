@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#f4f7fb]">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Admin — ARIA{% endblock %}</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  {% block head_assets %}
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" integrity="sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aria-theme.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}" />
+  {% endblock %}
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    [x-cloak] { display: none !important; }
+  </style>
+</head>
+
+<body class="min-h-full bg-[#f4f7fb] text-[#172033] antialiased" x-data="{ sidebarOpen: false }">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-[#0d4f8c] focus:font-semibold focus:rounded-md focus:shadow-lg focus:ring-2 focus:ring-[#0d4f8c]">
+    Skip to Content
+  </a>
+
+  <!-- Mobile Top Header -->
+  <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between h-14 px-4 bg-white border-b border-[#dce4ef]">
+    <a href="/homeAdmin" class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-[#0d4f8c] text-white flex items-center justify-center shadow-xs">
+        <i class="fa fa-shield text-sm" aria-hidden="true"></i>
+      </div>
+      <div class="leading-tight">
+        <div class="font-display font-bold text-sm text-[#172033]">ARIA</div>
+        <div class="text-[10px] font-medium text-[#4c5a73]">Campus Access</div>
+      </div>
+    </a>
+    <button @click="sidebarOpen = true" type="button" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Open navigation">
+      <i class="fa fa-bars text-lg" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <!-- Mobile Sidebar Overlay -->
+  <div x-show="sidebarOpen" x-cloak class="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+    <div @click="sidebarOpen = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <aside class="fixed inset-y-0 left-0 w-64 bg-white border-r border-[#dce4ef] flex flex-col justify-between shadow-2xl">
+      <div>
+        <div class="flex items-center justify-between px-5 h-16 border-b border-[#dce4ef]">
+          <a href="/homeAdmin" class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-[#0d4f8c] text-white flex items-center justify-center shadow-xs">
+              <i class="fa fa-shield text-base" aria-hidden="true"></i>
+            </div>
+            <div class="leading-tight">
+              <div class="font-display font-bold text-base text-[#172033] tracking-tight">ARIA</div>
+              <div class="text-[11px] font-medium text-[#4c5a73]">Campus Access</div>
+            </div>
+          </a>
+          <button @click="sidebarOpen = false" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Close navigation">
+            <i class="fa fa-times" aria-hidden="true"></i>
+          </button>
+        </div>
+        <nav class="p-3 space-y-1" aria-label="Admin Mobile Navigation">
+          {% set nav_items = [
+            ('/homeAdmin', 'fa-th-large', 'Overview'),
+            ('/ManageRooms', 'fa-building-o', 'Manage Rooms'),
+            ('/ManageRBookings', 'fa-calendar-check-o', 'Room Bookings'),
+            ('/ManageEBookings', 'fa-calendar', 'Event Bookings'),
+            ('/ManageFaces', 'fa-user-circle-o', 'Biometric Faces'),
+            ('/ViewRoomAccessLog', 'fa-history', 'Access Logs'),
+            ('/ManageAnnouncements', 'fa-bullhorn', 'Announcements'),
+            ('/ManageReport', 'fa-bar-chart', 'Reports & Feedback'),
+          ] %}
+          {% for href, icon, label in nav_items %}
+          {% set active = (current_path == href) or (href == '/ManageReport' and current_path in ['/ViewFeedback', '/ManageDemoLogs']) %}
+          <a href="{{ href }}"
+             class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors {{ 'bg-[#0d4f8c] text-white shadow-xs' if active else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+            <i class="fa {{ icon }} w-4 text-center {{ 'text-white' if active else 'text-slate-400' }}" aria-hidden="true"></i>
+            <span>{{ label }}</span>
+          </a>
+          {% endfor %}
+        </nav>
+      </div>
+      <div class="p-3 border-t border-[#dce4ef]">
+        <form method="POST" action="/logout" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
+            <i class="fa fa-sign-out" aria-hidden="true"></i> Log out
+          </button>
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  <div class="min-h-screen flex">
+    <!-- Desktop Fixed Left Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-[#dce4ef] z-20">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 px-5 h-16 border-b border-[#dce4ef] shrink-0">
+        <a href="/homeAdmin" class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-[#0d4f8c] text-white flex items-center justify-center shadow-xs">
+            <i class="fa fa-shield text-base" aria-hidden="true"></i>
+          </div>
+          <div class="leading-tight">
+            <div class="font-display font-bold text-base text-[#172033] tracking-tight">ARIA</div>
+            <div class="text-[11px] font-medium text-[#4c5a73]">Campus Access</div>
+          </div>
+        </a>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Admin Sidebar Navigation">
+        {% set nav_items = [
+          ('/homeAdmin', 'fa-th-large', 'Overview'),
+          ('/ManageRooms', 'fa-building-o', 'Manage Rooms'),
+          ('/ManageRBookings', 'fa-calendar-check-o', 'Room Bookings'),
+          ('/ManageEBookings', 'fa-calendar', 'Event Bookings'),
+          ('/ManageFaces', 'fa-user-circle-o', 'Biometric Faces'),
+          ('/ViewRoomAccessLog', 'fa-history', 'Access Logs'),
+          ('/ManageAnnouncements', 'fa-bullhorn', 'Announcements'),
+          ('/ManageReport', 'fa-bar-chart', 'Reports & Feedback'),
+        ] %}
+        {% for href, icon, label in nav_items %}
+        {% set active = (current_path == href) or (href == '/ManageReport' and current_path in ['/ViewFeedback', '/ManageDemoLogs']) %}
+        <a href="{{ href }}"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors {{ 'bg-[#0d4f8c] text-white shadow-xs' if active else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+          <i class="fa {{ icon }} w-4 text-center {{ 'text-white' if active else 'text-slate-400' }}" aria-hidden="true"></i>
+          <span>{{ label }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+
+      <!-- Bottom Admin Profile Card -->
+      <div class="p-3 border-t border-[#dce4ef] shrink-0" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
+        <div class="relative">
+          <div x-show="menuOpen" x-cloak
+               class="absolute bottom-full left-0 right-0 mb-2 rounded-xl bg-white shadow-lg border border-[#dce4ef] py-1.5 z-30">
+            <a href="/profile" class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+              <i class="fa fa-user-o w-4 text-slate-400" aria-hidden="true"></i> My Profile
+            </a>
+            <a href="/demo" class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+              <i class="fa fa-camera w-4 text-slate-400" aria-hidden="true"></i> Face Demo
+            </a>
+            <div class="my-1 border-t border-slate-100"></div>
+            <form method="POST" action="/logout" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 text-left">
+                <i class="fa fa-sign-out w-4 text-rose-400" aria-hidden="true"></i> Log out
+              </button>
+            </form>
+          </div>
+
+          <button @click="menuOpen = !menuOpen" type="button"
+                  class="w-full flex items-center gap-2.5 p-2 rounded-xl bg-[#f4f7fb] hover:bg-[#eef3fb] border border-[#dce4ef] transition text-left">
+            <div class="w-8 h-8 shrink-0 rounded-full bg-[#e2e8f0] text-[#0d4f8c] font-bold text-xs flex items-center justify-center">
+              AD
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-[#172033] truncate">Admin &middot; Campus Ops</div>
+              <div class="text-[11px] text-[#4c5a73] truncate">{{ user.AdminEmail if user and user.AdminEmail else 'admin@aria.com' }}</div>
+            </div>
+            <i class="fa fa-ellipsis-v text-slate-400 text-xs px-1" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+      <main id="main-content" class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Background UI Pulse -->
+  <div hx-get="/api/ui/pulse" hx-trigger="every 60s" hx-swap="none" class="hidden" id="aria-ui-pulse"></div>
+
+  <!-- Reactive Alpine Toast Notifications Container -->
+  <div aria-live="polite" aria-atomic="true" class="fixed top-6 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+    <template x-for="toast in $store.toasts.items" :key="toast.id">
+      <div x-show="toast.visible"
+           x-transition:enter="transition ease-out duration-250 transform"
+           x-transition:enter-start="translate-y-2 opacity-0 scale-95"
+           x-transition:enter-end="translate-y-0 opacity-100 scale-100"
+           x-transition:leave="transition ease-in duration-200 transform"
+           x-transition:leave-start="translate-y-0 opacity-100 scale-100"
+           x-transition:leave-end="translate-y-1 opacity-0 scale-95"
+           class="pointer-events-auto flex items-start gap-3 p-4 rounded-xl shadow-lg border bg-white"
+           :class="{
+             'border-green-200 text-slate-800': toast.type === 'success',
+             'border-red-200 text-slate-800': toast.type === 'error' || toast.type === 'danger',
+             'border-amber-200 text-slate-800': toast.type === 'warning',
+             'border-blue-200 text-slate-800': toast.type === 'info'
+           }">
+        <div class="flex-shrink-0 mt-0.5">
+          <i class="fa" :class="{
+            'fa-check-circle text-green-600': toast.type === 'success',
+            'fa-exclamation-circle text-red-600': toast.type === 'error' || toast.type === 'danger',
+            'fa-exclamation-triangle text-amber-600': toast.type === 'warning',
+            'fa-info-circle text-blue-600': toast.type === 'info'
+          }"></i>
+        </div>
+        <div class="flex-1 text-sm font-medium leading-5" x-text="toast.message"></div>
+        <button @click="$store.toasts.remove(toast.id)" type="button" class="flex-shrink-0 text-slate-400 hover:text-slate-600 p-0.5 rounded">
+          <i class="fa fa-times text-xs"></i>
+        </button>
+      </div>
+    </template>
+  </div>
+
+  <!-- Server-rendered Flash Messages bridge -->
+  <div id="legacy-flash-messages" class="hidden">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <span class="flash-data"
+                data-category="{{ 'error' if category == 'error' else 'success' if category == 'success' else 'warning' if category == 'warning' else 'info' }}"
+                data-message="{{ message }}"></span>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  {% block page_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js" integrity="sha384-n4VL2mHw6ER8HxL4KH/pGa4ZTDkXrXtr5VHKdtXrgvrbP5MrydzsAFLP5kV9h9VY" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js" integrity="sha384-X9kJyAubVxnP0hcA+AMMs21U445qsnqhnUF8EBlEpP3a42Kh/JwWjlv2ZcvGfphb" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.12" integrity="sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="{{ url_for('static', filename='aria-shell-alpine.js') }}"></script>
+  {% block custom_scripts %}{% endblock %}
+  {% endblock %}
+</body>
+
+</html>

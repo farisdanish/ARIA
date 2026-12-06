@@ -297,12 +297,42 @@ pub async fn admin_dashboard(
     let rbookings = list_room_bookings(&state.db, &sess.user)
         .await
         .unwrap_or_default();
+    let ebookings = list_event_bookings(&state.db, &sess.user)
+        .await
+        .unwrap_or_default();
+    let logs = list_access_logs(&state.db).await.unwrap_or_default();
+    let available_rooms_count = rooms
+        .iter()
+        .filter(|r| format!("{:?}", r.room_status) != "Maintenance")
+        .count();
+    let upcoming_room_count = rbookings
+        .iter()
+        .filter(|b| format!("{:?}", b.rbook_status) == "Upcoming")
+        .count();
+    let upcoming_event_count = ebookings
+        .iter()
+        .filter(|b| format!("{:?}", b.ebook_status) == "Upcoming")
+        .count();
+    let pending_approvals_count = upcoming_room_count + upcoming_event_count;
+    let total_bookings = rbookings.len() + ebookings.len();
+    let utilization_pct = if rooms.is_empty() {
+        0
+    } else {
+        ((total_bookings * 100) / (rooms.len() * 4)).min(100)
+    };
     let mut ctx = base_ctx("/homeAdmin", Some(&sess.user));
     ctx["rooms"] = json!(rooms);
+    ctx["roomlist"] = json!(rooms);
     ctx["announcements"] = json!(announcements);
     ctx["rbookings"] = json!(rbookings);
+    ctx["roombookings"] = json!(rbookings);
+    ctx["eventbookings"] = json!(ebookings);
     ctx["total_rooms"] = json!(rooms.len());
-    ctx["active_bookings_count"] = json!(rbookings.len());
+    ctx["available_rooms_count"] = json!(available_rooms_count);
+    ctx["pending_approvals_count"] = json!(pending_approvals_count);
+    ctx["verified_entries_count"] = json!(logs.len());
+    ctx["utilization_pct"] = json!(utilization_pct);
+    ctx["active_bookings_count"] = json!(total_bookings);
     Ok(
         render_page_for_session(&state, &jar, Some(&sess), "homeAdmin.html", ctx)
             .await?

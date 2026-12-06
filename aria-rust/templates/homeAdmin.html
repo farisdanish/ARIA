@@ -1,167 +1,226 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 
-{% block title %}Admin Command Center — ARIA{% endblock %}
+{% block title %}Admin Command Center &amp; Reports — ARIA{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
 
-  <!-- Hero & Admin Stats -->
-  <div class="aria-card p-6 md:p-8 bg-gradient-to-br from-white via-slate-50 to-indigo-50/40">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-      <!-- Overview & Quick Actions -->
-      <div class="lg:col-span-6 space-y-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-          <i class="fa fa-shield"></i>
-          <span>System Administration Command Center</span>
-        </div>
-        <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">Campus Operations Control</h1>
-        <p class="text-sm text-slate-500 max-w-lg leading-relaxed">Oversee facility inventory, orchestrate room & event reservations, broadcast updates, and audit biometric logs.</p>
+  <!-- Flat Stitch Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="font-display text-2xl sm:text-[28px] font-bold text-[#172033] tracking-tight">
+        Admin Command Center &amp; Reports
+      </h1>
+      <p class="text-sm text-[#4c5a73] mt-0.5">
+        Real-time campus operations, booking schedules, and utilization metrics
+      </p>
+    </div>
+    <span class="inline-flex items-center gap-2 self-start sm:self-auto px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-[#172033] border border-[#dce4ef] shadow-2xs whitespace-nowrap">
+      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+      System Operational
+    </span>
+  </div>
 
-        <div class="flex flex-wrap gap-2.5 pt-2">
-          <a href="/ManageRooms" class="aria-btn-primary flex items-center gap-2 text-xs">
-            <i class="fa fa-building"></i>
-            <span>Manage Inventory</span>
-          </a>
-          <a href="/ManageAnnouncements" class="aria-btn-secondary flex items-center gap-2 text-xs">
-            <i class="fa fa-bullhorn text-teal-600"></i>
-            <span>Broadcast Notice</span>
-          </a>
-          <a href="/ManageReport" class="aria-btn-secondary flex items-center gap-2 text-xs">
-            <i class="fa fa-line-chart text-indigo-600"></i>
-            <span>Analytics</span>
-          </a>
-        </div>
+  <!-- 4-KPI Summary Row -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <!-- KPI 1: Total Rooms -->
+    <div class="bg-white rounded-xl border border-[#dce4ef] p-5 flex flex-col justify-between gap-4 shadow-2xs">
+      <div class="flex items-start justify-between gap-3">
+        <span class="text-xs font-medium text-[#4c5a73]">Total Rooms</span>
+        <span class="w-8 h-8 rounded-lg bg-[#eef3fb] text-[#0d4f8c] flex items-center justify-center text-sm shrink-0">
+          <i class="fa fa-building-o" aria-hidden="true"></i>
+        </span>
       </div>
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="font-display text-3xl font-bold text-[#172033] tabular-nums">{{ total_rooms|default(0) }}</span>
+        <span class="text-xs font-medium text-[#4c5a73] whitespace-nowrap">{{ available_rooms_count|default(0) }} Available</span>
+      </div>
+    </div>
 
-      <!-- Quick Stats -->
-      <div class="lg:col-span-6">
-        {% include 'partials/_admin_stat_cards.html' %}
+    <!-- KPI 2: Upcoming Bookings -->
+    <div class="bg-white rounded-xl border border-[#dce4ef] p-5 flex flex-col justify-between gap-4 shadow-2xs">
+      <div class="flex items-start justify-between gap-3">
+        <span class="text-xs font-medium text-[#4c5a73]">Upcoming Bookings</span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Action Needed
+        </span>
+      </div>
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="font-display text-3xl font-bold text-[#172033] tabular-nums">{{ pending_approvals_count|default(0) }}</span>
+        <a href="/ManageRBookings" class="text-xs font-semibold text-[#0d4f8c] hover:underline whitespace-nowrap">View queue</a>
+      </div>
+    </div>
+
+    <!-- KPI 3: Verified Entries -->
+    <div class="bg-white rounded-xl border border-[#dce4ef] p-5 flex flex-col justify-between gap-4 shadow-2xs">
+      <div class="flex items-start justify-between gap-3">
+        <span class="text-xs font-medium text-[#4c5a73]">Verified Entries</span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 whitespace-nowrap">
+          <i class="fa fa-check-circle text-teal-600" aria-hidden="true"></i> Face Verified
+        </span>
+      </div>
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="font-display text-3xl font-bold text-[#172033] tabular-nums">{{ verified_entries_count|default(0) }}</span>
+        <a href="/ViewRoomAccessLog" class="text-xs font-semibold text-[#1f9d8b] hover:underline whitespace-nowrap">Access logs</a>
+      </div>
+    </div>
+
+    <!-- KPI 4: Biometric Kiosks -->
+    <div class="bg-white rounded-xl border border-[#dce4ef] p-5 flex flex-col justify-between gap-4 shadow-2xs">
+      <div class="flex items-start justify-between gap-3">
+        <span class="text-xs font-medium text-[#4c5a73]">Biometric Kiosks Online</span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
+        </span>
+      </div>
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="font-display text-3xl font-bold text-[#172033] tabular-nums">{{ available_rooms_count|default(0) }}/{{ total_rooms|default(0) }}</span>
+        <span class="text-xs font-medium text-[#4c5a73] whitespace-nowrap">Active rooms</span>
       </div>
     </div>
   </div>
 
-  <!-- Main Admin Grid -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <!-- Main 2-Column Workspace -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 
-    <!-- Left Column: Admin Navigation Modules -->
-    <div class="lg:col-span-3 space-y-6">
-      <div class="aria-card p-4 space-y-2">
-        <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider px-3 mb-3">Management Modules</h2>
-        <nav class="space-y-1">
-          <a href="/ManageRooms" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-building w-4 text-blue-600 group-hover:scale-110 transition"></i>
-            <span>Room Inventory</span>
-          </a>
-          <a href="/ManageRBookings" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-calendar-check-o w-4 text-teal-600 group-hover:scale-110 transition"></i>
-            <span>Room Bookings</span>
-          </a>
-          <a href="/ManageEBookings" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-university w-4 text-indigo-600 group-hover:scale-110 transition"></i>
-            <span>Event Bookings</span>
-          </a>
-          <a href="/ManageAnnouncements" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-bullhorn w-4 text-teal-600 group-hover:scale-110 transition"></i>
-            <span>Announcements</span>
-          </a>
-          <a href="/ManageFaces" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-user-circle w-4 text-amber-600 group-hover:scale-110 transition"></i>
-            <span>Biometrics Database</span>
-          </a>
-          <a href="/ViewRoomAccessLog" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-key w-4 text-amber-600 group-hover:scale-110 transition"></i>
-            <span>Access Logs</span>
-          </a>
-          <a href="/ManageDemoLogs" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-terminal w-4 text-blue-600 group-hover:scale-110 transition"></i>
-            <span>Demo Visitor Logs</span>
-          </a>
-          <a href="/ViewFeedback" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-comments w-4 text-purple-600 group-hover:scale-110 transition"></i>
-            <span>User Feedback</span>
-          </a>
-          <a href="/ManageReport" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition group">
-            <i class="fa fa-pie-chart w-4 text-rose-600 group-hover:scale-110 transition"></i>
-            <span>Usage Reports</span>
-          </a>
-        </nav>
-      </div>
-
-      <!-- System Notice Feed -->
-      <div class="aria-card overflow-hidden flex flex-col max-h-[380px]">
-        <div class="p-4 border-b border-slate-100 bg-white sticky top-0 z-10 space-y-2">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">System Feed</h3>
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600" id="announcement-count">
-              {{ announcements|length if announcements is defined else 0 }}
-            </span>
-          </div>
-          <div class="relative">
-            <i class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-            <input type="text"
-                   name="search"
-                   class="aria-input pl-8 py-1.5 text-xs rounded-full bg-slate-50 focus:bg-white"
-                   placeholder="Filter notices..."
-                   hx-get="/announcements/feed"
-                   hx-trigger="keyup changed delay:400ms"
-                   hx-target="#announcement-feed-list"
-                   hx-indicator="#search-indicator">
-            <div id="search-indicator" class="htmx-indicator absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-          </div>
+    <!-- Left Column: Live Operational Schedule -->
+    <section class="xl:col-span-8 bg-white rounded-xl border border-[#dce4ef] p-5 sm:p-6 shadow-2xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#dce4ef]">
+        <div>
+          <h2 class="font-display text-base font-bold text-[#172033]">Live Operational Schedule</h2>
+          <p class="text-xs text-[#4c5a73]">Weekly room allocations &amp; verified academic sessions</p>
         </div>
-        <div class="overflow-y-auto flex-1 divide-y divide-slate-100" id="announcement-feed-list">
-          {% include 'partials/_announcement_list.html' %}
+        <div class="flex items-center gap-2">
+          <select id="BookTypeSelector" onchange="bookOnChange()"
+                  aria-label="Filter booking type"
+                  class="rounded-lg border border-[#dce4ef] bg-[#f4f7fb] px-3 py-1.5 text-xs font-semibold text-[#172033] focus:outline-none focus:ring-2 focus:ring-[#0d4f8c]">
+            <option value="r" selected>All Rooms</option>
+            <option value="e">Event Halls</option>
+          </select>
         </div>
       </div>
-    </div>
 
-    <!-- Right Column: Interactive Master Schedule -->
-    <div class="lg:col-span-9 space-y-6">
-      <div class="aria-card p-5 md:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm font-semibold">
-              <i class="fa fa-calendar"></i>
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center gap-4 py-3 text-xs text-[#4c5a73]">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-xs bg-[#0d4f8c]/20 border border-[#0d4f8c]"></span> Room Booking
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-xs bg-[#1f9d8b]/20 border border-[#1f9d8b]"></span> Event Hall
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-xs bg-[#d97706]/20 border border-[#d97706]"></span> Upcoming / Active
+        </span>
+      </div>
+
+      <!-- Hidden selectors for FullCalendar filtering -->
+      <div class="hidden" id="nroomSelectorDiv">
+        <select id="nroomSelector">
+          <option value="all">All</option>
+          {% for r in roomlist %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="hidden" id="eroomSelectorDiv">
+        <select id="eroomSelector" disabled>
+          <option value="all">All</option>
+          {% for r in roomlist %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endfor %}
+        </select>
+      </div>
+
+      <div id="calendar" class="fc-theme-modern rounded-xl overflow-hidden min-h-[560px]"></div>
+    </section>
+
+    <!-- Right Rail: Upcoming Booking Queue + Monthly Utilization Report -->
+    <aside class="xl:col-span-4 space-y-6">
+      <!-- Upcoming Booking Queue -->
+      <div class="bg-white rounded-xl border border-[#dce4ef] p-5 shadow-2xs">
+        <div class="flex items-start justify-between gap-2 pb-3 border-b border-[#dce4ef]">
+          <div>
+            <h2 class="font-display text-base font-bold text-[#172033]">Upcoming Booking Queue</h2>
+            <p class="text-xs text-[#4c5a73]">Recent reservations across campus</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
+            {{ pending_approvals_count|default(0) }}
+          </span>
+        </div>
+
+        <div class="divide-y divide-[#eef3fb] mt-2">
+          {% set shown = 0 %}
+          {% for rb in roombookings[:4] %}
+          <div class="py-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-[#172033] truncate">
+                  {{ rb.StudID if rb.StudID else rb.StaffID }}
+                </div>
+                <div class="text-xs text-[#4c5a73] tabular-nums truncate">
+                  Room #{{ rb.RoomID }} &middot; {{ rb.Start }}
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#eef3fb] text-[#0d4f8c] whitespace-nowrap">
+                {{ rb.RBookStatus }}
+              </span>
             </div>
-            <div>
-              <h2 class="text-base font-bold text-slate-900 leading-tight">Live Operational Schedule</h2>
-              <p class="text-xs text-slate-500">Master calendar for campus facilities & events</p>
+            <div class="grid grid-cols-2 gap-2">
+              <a href="/ManageRBookings" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1f9d8b] text-white hover:bg-[#178273] transition">
+                Review
+              </a>
+              <a href="/ManageRBookings" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 transition">
+                Manage
+              </a>
             </div>
           </div>
-
-          <!-- Type Selector -->
-          <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl text-xs">
-            <label for="BookTypeSelector" class="font-bold text-slate-500 px-2 uppercase text-[10px]">Filter:</label>
-            <select id="BookTypeSelector"
-                    class="bg-white border-0 text-slate-800 font-semibold rounded-lg shadow-xs py-1 px-2.5 text-xs focus:ring-2 focus:ring-blue-500"
-                    onchange="bookOnChange()">
-              <option value="r" selected>Normal Rooms</option>
-              <option value="e">Event Halls</option>
-            </select>
+          {% else %}
+          <div class="py-8 text-center text-xs text-[#4c5a73]">
+            No room bookings in queue.
           </div>
+          {% endfor %}
+        </div>
+      </div>
 
-          <!-- Hidden selectors for FullCalendar compatibility -->
-          <div class="hidden" id="nroomSelectorDiv">
-            <select id="nroomSelector">
-              <option value="all">All</option>
-              {% for r in roomlist %}{% if r.RoomType == "Normal Room" %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endif %}{% endfor %}
-            </select>
+      <!-- Monthly Utilization Report -->
+      <div class="bg-white rounded-xl border border-[#dce4ef] p-5 shadow-2xs space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="font-display text-base font-bold text-[#172033]">Monthly Utilization Report</h2>
+            <p class="text-xs text-[#4c5a73]">Live campus summary</p>
           </div>
-          <div class="hidden" id="eroomSelectorDiv">
-            <select id="eroomSelector" disabled>
-              <option value="all">All</option>
-              {% for r in roomlist %}{% if r.RoomType == "Event Room" %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endif %}{% endfor %}
-            </select>
+          <span class="w-8 h-8 rounded-lg bg-[#f4f7fb] text-[#0d4f8c] flex items-center justify-center text-xs border border-[#dce4ef]">
+            <i class="fa fa-bar-chart" aria-hidden="true"></i>
+          </span>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-[#4c5a73]">Estimated Room Occupancy</span>
+            <span class="font-bold text-[#172033] tabular-nums">{{ utilization_pct|default(0) }}%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[#eef3fb] overflow-hidden">
+            <div class="h-full rounded-full bg-[#0d4f8c]" style="width: {{ utilization_pct|default(0) }}%;"></div>
           </div>
         </div>
 
-        <!-- FullCalendar Container -->
-        <div id="calendar" class="fc-theme-modern rounded-xl overflow-hidden min-h-[620px]"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-lg bg-[#f4f7fb] border border-[#dce4ef] p-3">
+            <div class="text-[11px] font-medium text-[#4c5a73]">Active Bookings</div>
+            <div class="text-sm font-bold text-[#172033] tabular-nums mt-0.5">{{ active_bookings_count|default(0) }} total</div>
+          </div>
+          <div class="rounded-lg bg-[#f4f7fb] border border-[#dce4ef] p-3">
+            <div class="text-[11px] font-medium text-[#4c5a73]">Announcements</div>
+            <div class="text-sm font-bold text-[#172033] tabular-nums mt-0.5">{{ announcements|length }} active</div>
+          </div>
+        </div>
+
+        <a href="/ManageReport"
+           class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#0d4f8c] hover:bg-[#08335a] text-white transition shadow-xs">
+          <i class="fa fa-file-text-o" aria-hidden="true"></i>
+          <span>Open Reports &amp; Export</span>
+        </a>
       </div>
-    </div>
+    </aside>
+
   </div>
 </div>
-
 {% endblock %}
 
 {% block custom_scripts %}
@@ -190,77 +249,86 @@
       setTimeout(initCalendar, 100);
       return;
     }
-      const selector1 = document.querySelector("#nroomSelector");
-      const selector2 = document.querySelector("#eroomSelector");
-      const selector3 = document.querySelector("#BookTypeSelector");
-      const calendarEl = document.getElementById('calendar');
-      if (!calendarEl) return;
+    const selector1 = document.querySelector("#nroomSelector");
+    const selector2 = document.querySelector("#eroomSelector");
+    const selector3 = document.querySelector("#BookTypeSelector");
+    const calendarEl = document.getElementById('calendar');
+    if (!calendarEl) return;
 
-      const calendar = new FullCalendar.Calendar(calendarEl, {
-        initialView: 'dayGridMonth',
-        eventDisplay: 'block',
-        selectable: true,
-        headerToolbar: {
-          left: 'prev,next today',
-          center: 'title',
-          right: window.innerWidth < 768 ? 'dayGridMonth,timeGridDay' : 'dayGridMonth,timeGridWeek,timeGridDay'
-        },
-        eventDidMount: function(arg) {
-          const val = selector1 ? selector1.value : 'all';
-          const val2 = selector2 ? selector2.value : 'all';
-          const val3 = selector3 ? selector3.value : 'r';
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: window.innerWidth < 768 ? 'dayGridMonth' : 'timeGridWeek',
+      slotMinTime: '08:00:00',
+      slotMaxTime: '22:00:00',
+      allDaySlot: false,
+      eventDisplay: 'block',
+      selectable: true,
+      headerToolbar: {
+        left: 'prev,next today',
+        center: 'title',
+        right: window.innerWidth < 768 ? 'dayGridMonth,timeGridDay' : 'dayGridMonth,timeGridWeek,timeGridDay'
+      },
+      eventDidMount: function(arg) {
+        const val = selector1 ? selector1.value : 'all';
+        const val2 = selector2 ? selector2.value : 'all';
+        const val3 = selector3 ? selector3.value : 'r';
 
-          if (val3 === "r") {
-            if (!(val === arg.event.extendedProps.location || val === "all")) {
-              arg.el.style.display = "none";
-            }
-          } else if (val3 === "e") {
-            if (!(val2 === arg.event.extendedProps.location || val2 === "all")) {
-              arg.el.style.display = "none";
-            }
+        if (val3 === "r") {
+          if (!(val === String(arg.event.extendedProps.location) || val === "all")) {
+            arg.el.style.display = "none";
           }
-        },
-        events: function(fetchInfo, successCallback, failureCallback) {
-          const valBookType = selector3 ? selector3.value : 'r';
-          if (valBookType === "r") {
-            successCallback([
-              {% for row in roombookings %}
-                {
-                  id: {{ row.RBookID|tojson }},
-                  title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
-                  start: {{ row.Start|tojson }},
-                  end: {{ row.End|tojson }},
-                  extendedProps: {
-                    location: {{ row.RoomID|tojson }},
-                    status: {{ (row.RBookStatus or '')|tojson }}
-                  }
-                },
-              {% endfor %}
-            ]);
-          } else {
-            successCallback([
-              {% for row in eventbookings %}
-                {
-                  id: {{ row.EBookID|tojson }},
-                  title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
-                  start: {{ row.Start|tojson }},
-                  end: {{ row.End|tojson }},
-                  extendedProps: {
-                    location: {{ row.RoomID|tojson }},
-                    status: {{ (row.EBookStatus or '')|tojson }}
-                  }
-                },
-              {% endfor %}
-            ]);
+        } else if (val3 === "e") {
+          if (!(val2 === String(arg.event.extendedProps.location) || val2 === "all")) {
+            arg.el.style.display = "none";
           }
         }
-      });
+      },
+      events: function(fetchInfo, successCallback, failureCallback) {
+        const valBookType = selector3 ? selector3.value : 'r';
+        if (valBookType === "r") {
+          successCallback([
+            {% for row in roombookings %}
+              {
+                id: {{ row.RBookID|tojson }},
+                title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
+                start: {{ row.Start|tojson }},
+                end: {{ row.End|tojson }},
+                backgroundColor: '#dbeafe',
+                borderColor: '#0d4f8c',
+                textColor: '#08335a',
+                extendedProps: {
+                  location: {{ row.RoomID|tojson }},
+                  status: {{ (row.RBookStatus or '')|tojson }}
+                }
+              },
+            {% endfor %}
+          ]);
+        } else {
+          successCallback([
+            {% for row in eventbookings %}
+              {
+                id: {{ row.EBookID|tojson }},
+                title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
+                start: {{ row.Start|tojson }},
+                end: {{ row.End|tojson }},
+                backgroundColor: '#ccfbf1',
+                borderColor: '#1f9d8b',
+                textColor: '#115e59',
+                extendedProps: {
+                  location: {{ row.RoomID|tojson }},
+                  status: {{ (row.EBookStatus or '')|tojson }}
+                }
+              },
+            {% endfor %}
+          ]);
+        }
+      }
+    });
 
-      calendar.render();
+    calendar.render();
 
-      if (selector1) selector1.addEventListener('change', () => calendar.refetchEvents());
-      if (selector2) selector2.addEventListener('change', () => calendar.refetchEvents());
-      if (selector3) selector3.addEventListener('change', () => calendar.refetchEvents());
+    if (selector1) selector1.addEventListener('change', () => calendar.refetchEvents());
+    if (selector2) selector2.addEventListener('change', () => calendar.refetchEvents());
+    if (selector3) selector3.addEventListener('change', () => calendar.refetchEvents());
   }
 
   if (document.readyState === 'loading') {
