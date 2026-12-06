@@ -88,7 +88,11 @@ pub async fn public_home(
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&state, &jar).await.ok().flatten();
     let ctx = base_ctx("/", sess.as_ref().map(|s| &s.user));
-    Ok(render_page(&state, "home.html", ctx)?.into_response())
+    Ok(
+        render_page_for_session(&state, &jar, sess.as_ref(), "home.html", ctx)
+            .await?
+            .into_response(),
+    )
 }
 
 pub async fn login_get(
