@@ -116,9 +116,11 @@ mod tests {
             .header("x-forwarded-for", "203.0.113.10, 10.0.0.1")
             .body(Body::empty())
             .unwrap();
-        req.extensions_mut().insert(axum::extract::ConnectInfo(
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 44321),
-        ));
+        req.extensions_mut()
+            .insert(axum::extract::ConnectInfo(SocketAddr::new(
+                IpAddr::V4(Ipv4Addr::LOCALHOST),
+                44321,
+            )));
         assert_eq!(client_ip(&req), "203.0.113.10");
 
         let mut external = Request::builder()
@@ -126,9 +128,12 @@ mod tests {
             .header("x-forwarded-for", "203.0.113.10")
             .body(Body::empty())
             .unwrap();
-        external.extensions_mut().insert(axum::extract::ConnectInfo(
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::new(198, 51, 100, 5)), 44321),
-        ));
+        external
+            .extensions_mut()
+            .insert(axum::extract::ConnectInfo(SocketAddr::new(
+                IpAddr::V4(Ipv4Addr::new(198, 51, 100, 5)),
+                44321,
+            )));
         assert_eq!(client_ip(&external), "198.51.100.5");
     }
 
