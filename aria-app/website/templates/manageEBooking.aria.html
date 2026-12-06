@@ -55,9 +55,9 @@
     </div>
 
     <!-- Table -->
-    <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs">
-      <table id="ebookTable" class="w-full text-left text-sm text-slate-700">
-        <thead class="bg-slate-50 text-xs uppercase font-bold text-slate-500 border-b border-slate-200">
+    <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs" tabindex="0" role="region" aria-label="Event bookings management table">
+      <table id="ebookTable" class="w-full min-w-[740px] text-left text-sm text-slate-700">
+        <thead class="sticky top-0 z-10 bg-slate-50 text-xs uppercase font-bold text-slate-500 border-b border-slate-200">
           <tr>
             <th class="px-5 py-3.5">ID</th>
             <th class="px-5 py-3.5">User Profile</th>
@@ -84,7 +84,7 @@
           <tr class="hover:bg-slate-50/70 transition"
               x-show="(statusFilter === 'all' || statusFilter === '{{ eb.EbookStatus }}') &&
                       (!search || '{{ user_name|lower }}'.includes(search.toLowerCase()) || '{{ user_id|lower }}'.includes(search.toLowerCase()) || '{{ room_name|lower }}'.includes(search.toLowerCase()))">
-            <td class="px-5 py-4 font-mono font-semibold text-xs text-slate-500">#{{ eb.EBookID }}</td>
+            <td class="px-5 py-4 font-mono tabular-nums font-semibold text-xs text-slate-500">#{{ eb.EBookID }}</td>
             <td class="px-5 py-4">
               <div class="font-bold text-slate-900">{{ user_name }}</div>
               <div class="text-xs text-slate-400 font-mono">{{ 'Student: ' ~ user_id if eb.StudID != None else 'Staff: ' ~ user_id if eb.StaffID != None else '—' }}</div>
@@ -94,7 +94,7 @@
                 {{ room_name }}
               </span>
             </td>
-            <td class="px-5 py-4 whitespace-nowrap">
+            <td class="px-5 py-4 whitespace-nowrap tabular-nums">
               <div class="font-semibold text-slate-800 text-xs flex items-center gap-1.5">
                 <i class="fa fa-calendar-o text-teal-600"></i> {{ eb.Start }}
               </div>
@@ -112,13 +112,14 @@
                 <span class="w-1.5 h-1.5 rounded-full {{ dot_color }}"></span> {{ eb.EbookStatus }}
               </span>
             </td>
-            <td class="px-5 py-4 text-right">
+            <td class="px-5 py-4 text-right whitespace-nowrap">
               <form action="/deleteEBook/{{ eb.EBookID }}/" method="POST" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit"
-                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200"
+                        aria-label="Delete event booking #{{ eb.EBookID }}"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200 whitespace-nowrap"
                         onclick="return confirm('Permanently delete this event booking record?')">
-                  <i class="fa fa-trash-o"></i>
+                  <i class="fa fa-trash-o" aria-hidden="true"></i>
                   <span>Delete</span>
                 </button>
               </form>

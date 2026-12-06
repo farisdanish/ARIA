@@ -1,6 +1,6 @@
-<div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs">
-  <table id="rbookTablePart" class="w-full text-left text-sm text-slate-700">
-    <thead class="bg-slate-50 text-xs uppercase font-bold text-slate-500 border-b border-slate-200">
+<div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs" tabindex="0" role="region" aria-label="Room bookings table">
+  <table id="rbookTablePart" class="w-full min-w-[640px] text-left text-sm text-slate-700">
+    <thead class="sticky top-0 z-10 bg-slate-50 text-xs uppercase font-bold text-slate-500 border-b border-slate-200">
       <tr>
         <th class="px-5 py-3.5">ID</th>
         <th class="px-5 py-3.5">User</th>
@@ -20,7 +20,7 @@
       {% endif %}
       {% for rb in roombookings %}
       <tr class="hover:bg-slate-50/70 transition">
-        <td class="px-5 py-4 font-mono font-semibold text-xs text-slate-500">#{{ rb.RBookID }}</td>
+        <td class="px-5 py-4 font-mono tabular-nums font-semibold text-xs text-slate-500">#{{ rb.RBookID }}</td>
         <td class="px-5 py-4">
           {% if is_Student %}
             {% for stud in student %}
@@ -47,7 +47,7 @@
             {% endif %}
           {% endfor %}
         </td>
-        <td class="px-5 py-4 whitespace-nowrap">
+        <td class="px-5 py-4 whitespace-nowrap tabular-nums">
           <div class="font-semibold text-slate-800 flex items-center gap-1.5 text-xs">
             <i class="fa fa-calendar-o text-blue-600"></i> {{ rb.Start.strftime('%Y-%m-%d %H:%M') }}
           </div>
@@ -55,17 +55,19 @@
         <td class="px-5 py-4">
           {% set dot_color = 'bg-emerald-500' if rb.RBookStatus == 'Completed' or rb.RBookStatus == 'Ongoing' else 'bg-rose-500' if rb.RBookStatus == 'Cancelled' else 'bg-amber-500' %}
           {% set badge_color = 'bg-emerald-50 text-emerald-700 border-emerald-200' if rb.RBookStatus == 'Completed' or rb.RBookStatus == 'Ongoing' else 'bg-rose-50 text-rose-700 border-rose-200' if rb.RBookStatus == 'Cancelled' else 'bg-amber-50 text-amber-700 border-amber-200' %}
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border {{ badge_color }}">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap {{ badge_color }}">
             <span class="w-1.5 h-1.5 rounded-full {{ dot_color }}"></span> {{ rb.RBookStatus }}
           </span>
         </td>
-        <td class="px-5 py-4 text-right">
+        <td class="px-5 py-4 text-right whitespace-nowrap">
           {% if rb.RBookStatus != "Cancelled" and rb.RBookStatus != "Completed" %}
-          <button class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200"
+          <button type="button"
+                  aria-label="Cancel room booking #{{ rb.RBookID }}"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200 whitespace-nowrap"
                   hx-post="/cancel-booking/room/{{ rb.RBookID }}"
                   hx-confirm="Are you sure you want to cancel this booking?"
                   hx-target="#room-bookings-container">
-            <i class="fa fa-times"></i> Cancel
+            <i class="fa fa-times" aria-hidden="true"></i> Cancel
           </button>
           {% else %}
           <span class="text-xs text-slate-300">—</span>

@@ -1,6 +1,6 @@
-<div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs">
-  <table id="ebookTablePart" class="w-full text-left text-sm text-slate-700">
-    <thead class="bg-slate-50 text-xs uppercase font-bold text-slate-500 border-b border-slate-200">
+<div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs" tabindex="0" role="region" aria-label="Event bookings table">
+  <table id="ebookTablePart" class="w-full min-w-[640px] text-left text-sm text-slate-700">
+    <thead class="sticky top-0 z-10 bg-slate-50 text-xs uppercase font-bold text-slate-500 border-b border-slate-200">
       <tr>
         <th class="px-5 py-3.5">ID</th>
         <th class="px-5 py-3.5">User</th>
@@ -20,7 +20,7 @@
       {% endif %}
       {% for eb in eventbookings %}
       <tr class="hover:bg-slate-50/70 transition">
-        <td class="px-5 py-4 font-mono font-semibold text-xs text-slate-500">#{{ eb.EBookID }}</td>
+        <td class="px-5 py-4 font-mono tabular-nums font-semibold text-xs text-slate-500">#{{ eb.EBookID }}</td>
         <td class="px-5 py-4">
           {% if is_Student %}
             {% for stud in student %}
@@ -47,7 +47,7 @@
             {% endif %}
           {% endfor %}
         </td>
-        <td class="px-5 py-4 whitespace-nowrap">
+        <td class="px-5 py-4 whitespace-nowrap tabular-nums">
           <div class="font-semibold text-slate-800 flex items-center gap-1.5 text-xs">
             <i class="fa fa-calendar-o text-teal-600"></i> {{ eb.Start.strftime('%Y-%m-%d %H:%M') }}
           </div>
@@ -55,17 +55,19 @@
         <td class="px-5 py-4">
           {% set dot_color = 'bg-emerald-500' if eb.EbookStatus == 'Completed' or eb.EbookStatus == 'Ongoing' else 'bg-rose-500' if eb.EbookStatus == 'Cancelled' else 'bg-amber-500' %}
           {% set badge_color = 'bg-emerald-50 text-emerald-700 border-emerald-200' if eb.EbookStatus == 'Completed' or eb.EbookStatus == 'Ongoing' else 'bg-rose-50 text-rose-700 border-rose-200' if eb.EbookStatus == 'Cancelled' else 'bg-amber-50 text-amber-700 border-amber-200' %}
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border {{ badge_color }}">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap {{ badge_color }}">
             <span class="w-1.5 h-1.5 rounded-full {{ dot_color }}"></span> {{ eb.EbookStatus }}
           </span>
         </td>
-        <td class="px-5 py-4 text-right">
+        <td class="px-5 py-4 text-right whitespace-nowrap">
           {% if eb.EbookStatus != "Cancelled" and eb.EbookStatus != "Completed" %}
-          <button class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200"
+          <button type="button"
+                  aria-label="Cancel event booking #{{ eb.EBookID }}"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200 whitespace-nowrap"
                   hx-post="/cancel-booking/event/{{ eb.EBookID }}"
                   hx-confirm="Are you sure you want to cancel this event booking?"
                   hx-target="#event-bookings-container">
-            <i class="fa fa-times"></i> Cancel
+            <i class="fa fa-times" aria-hidden="true"></i> Cancel
           </button>
           {% else %}
           <span class="text-xs text-slate-300">—</span>

@@ -8,7 +8,7 @@
     <p class="text-sm text-slate-500 mt-1">Enter your credentials to access your ARIA dashboard.</p>
   </div>
 
-  <form method="POST" hx-boost="true" class="space-y-5" x-data="{ showPassword: false }">
+  <form method="POST" class="space-y-5" x-data="{ showPassword: false }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
     
     <div>
