@@ -68,15 +68,15 @@ async fn calendar_events_api_auth_redaction_and_filtering() {
     ] {
         sqlx::query(
             r#"
-            INSERT INTO studentlist ("StudID", "StudName", "StudEmail", "StudPass", "StudContact", "StudStatus")
+            INSERT INTO student ("StudID", "StudPassword", "StudName", "StudEmail", "StudContactNum", "AccountStatus")
             VALUES ($1, $2, $3, $4, '0123456789', 'Approved'::account_status)
-            ON CONFLICT ("StudID") DO NOTHING
+            ON CONFLICT ("StudID") DO UPDATE SET "StudPassword" = EXCLUDED."StudPassword", "AccountStatus" = 'Approved'::account_status
             "#,
         )
         .bind(stud_id)
+        .bind(&pass_hash)
         .bind(name)
         .bind(email)
-        .bind(&pass_hash)
         .execute(&pool)
         .await
         .expect("seed student");
