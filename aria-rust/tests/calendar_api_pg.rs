@@ -60,11 +60,33 @@ async fn calendar_events_api_auth_redaction_and_filtering() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 
-    // Seed room + bookings
+    // Seed students + room + bookings
+    let pass_hash = bcrypt::hash("secret123", bcrypt::DEFAULT_COST).expect("bcrypt");
+    for (stud_id, name, email) in [
+        ("CAL_STUD_A", "Calendar Student A", "cal_a@ums.edu.my"),
+        ("CAL_STUD_B", "Calendar Student B", "cal_b@ums.edu.my"),
+    ] {
+        sqlx::query(
+            r#"
+            INSERT INTO studentlist ("StudID", "StudName", "StudEmail", "StudPass", "StudContact", "StudStatus")
+            VALUES ($1, $2, $3, $4, '0123456789', 'Approved'::account_status)
+            ON CONFLICT ("StudID") DO NOTHING
+            "#,
+        )
+        .bind(stud_id)
+        .bind(name)
+        .bind(email)
+        .bind(&pass_hash)
+        .execute(&pool)
+        .await
+        .expect("seed student");
+    }
+
     let room_id: i32 = sqlx::query_scalar(
         r#"
-        INSERT INTO rooms ("RoomName", "RoomType", "RoomStatus", "RoomImg")
-        VALUES ('Calendar Test Lab', 'Normal Room', 'Available', 'default.png')
+        INSERT INTO roomlist ("RoomName", "RoomType", "RoomStatus")
+        VALUES ('Calendar Test Lab', 'Normal Room', 'Available'::room_status)
+        ON CONFLICT ("RoomName") DO UPDATE SET "RoomStatus" = 'Available'::room_status
         RETURNING "RoomID"
         "#,
     )
@@ -214,7 +236,7 @@ async fn calendar_events_api_auth_redaction_and_filtering() {
         .bind(eb.ebook_id)
         .execute(&pool)
         .await;
-    let _ = sqlx::query(r#"DELETE FROM rooms WHERE "RoomID" = $1"#)
+    let _ = sqlx::query(r#"DELETE FROM roomlist WHERE "RoomID" = $1"#)
         .bind(room_id)
         .execute(&pool)
         .await;

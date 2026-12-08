@@ -922,7 +922,7 @@ pub async fn list_calendar_events(
             SELECT rb."RBookID", rb."RoomID", r."RoomName", rb."StudID", rb."StaffID",
                    rb."Start", rb."End", rb."Purpose", rb."RBookStatus", rb."CheckInMethod"
             FROM roombookings rb
-            JOIN rooms r ON r."RoomID" = rb."RoomID"
+            JOIN roomlist r ON r."RoomID" = rb."RoomID"
             WHERE rb."Start" < $1
               AND rb."End" > $2
               AND ($3::int IS NULL OR rb."RoomID" = $3)
@@ -976,7 +976,7 @@ pub async fn list_calendar_events(
             SELECT eb."EBookID", eb."RoomID", r."RoomName", eb."StudID", eb."StaffID",
                    eb."Start", eb."End", eb."Purpose", eb."EbookStatus", eb."CheckInMethod"
             FROM eventbookings eb
-            JOIN rooms r ON r."RoomID" = eb."RoomID"
+            JOIN roomlist r ON r."RoomID" = eb."RoomID"
             WHERE eb."Start" < $1
               AND eb."End" > $2
               AND ($3::int IS NULL OR eb."RoomID" = $3)
