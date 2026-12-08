@@ -1,20 +1,64 @@
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
+use axum_extra::extract::CookieJar;
+use serde::Deserialize;
 
 use crate::{
     domain::booking::{
-        CreateEventBookingInput, CreateRoomBookingInput, EventBooking, RoomBooking,
-        UpdateBookingInput, cancel_event_booking, cancel_room_booking, create_event_booking,
-        create_room_booking, delete_event_booking, delete_room_booking, list_event_bookings,
-        list_room_bookings, resolve_booking_owner, update_event_booking, update_room_booking,
+        CalendarBookingType, CalendarEventDto, CalendarEventQuery, CreateEventBookingInput,
+        CreateRoomBookingInput, EventBooking, RoomBooking, UpdateBookingInput,
+        cancel_event_booking, cancel_room_booking, create_event_booking, create_room_booking,
+        delete_event_booking, delete_room_booking, list_calendar_events, list_event_bookings,
+        list_room_bookings, parse_calendar_datetime_myt, resolve_booking_owner,
+        update_event_booking, update_room_booking,
     },
     error::AppError,
-    middleware::auth::{AdminUser, AuthUser},
+    middleware::{
+        auth::{AdminUser, AuthUser},
+        web_session::load_web_session,
+    },
     state::AppState,
 };
+
+#[derive(Debug, Deserialize)]
+pub struct CalendarEventsQueryParams {
+    pub start: String,
+    pub end: String,
+    #[serde(default)]
+    pub booking_type: Option<String>,
+    #[serde(default)]
+    pub room_id: Option<i32>,
+}
+
+pub async fn calendar_events(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    auth: Result<AuthUser, AppError>,
+    Query(params): Query<CalendarEventsQueryParams>,
+) -> Result<Json<Vec<CalendarEventDto>>, AppError> {
+    let user = if let Ok(auth_user) = auth {
+        auth_user.user
+    } else if let Some(sess) = load_web_session(&state, &jar).await? {
+        sess.user
+    } else {
+        return Err(AppError::Unauthorized(
+            "authentication required".to_string(),
+        ));
+    };
+
+    let query = CalendarEventQuery {
+        start: parse_calendar_datetime_myt(&params.start)?,
+        end: parse_calendar_datetime_myt(&params.end)?,
+        booking_type: CalendarBookingType::parse(params.booking_type.as_deref())?,
+        room_id: params.room_id,
+    };
+
+    let events = list_calendar_events(&state.db, &user, &query).await?;
+    Ok(Json(events))
+}
 
 pub async fn list_bookings(
     State(state): State<AppState>,

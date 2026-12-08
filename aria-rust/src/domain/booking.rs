@@ -699,6 +699,332 @@ pub async fn delete_event_booking(pool: &PgPool, booking_id: i32) -> Result<(), 
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CalendarBookingType {
+    #[default]
+    All,
+    Room,
+    Event,
+}
+
+impl CalendarBookingType {
+    pub fn parse(raw: Option<&str>) -> Result<Self, AppError> {
+        match raw.map(str::trim).filter(|s| !s.is_empty()) {
+            None | Some("all") | Some("All") => Ok(Self::All),
+            Some("room") | Some("r") | Some("Room") => Ok(Self::Room),
+            Some("event") | Some("e") | Some("Event") => Ok(Self::Event),
+            Some(other) => Err(AppError::Validation(format!(
+                "invalid booking_type '{other}'; expected all, room, or event"
+            ))),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CalendarEventQuery {
+    pub start: NaiveDateTime,
+    pub end: NaiveDateTime,
+    pub booking_type: CalendarBookingType,
+    pub room_id: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CalendarEventExtendedProps {
+    pub booking_id: i32,
+    pub booking_type: String,
+    pub room_id: i32,
+    pub room_name: String,
+    pub status: BookingStatus,
+    pub is_own: bool,
+    pub redacted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checkin_method: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CalendarEventDto {
+    pub id: String,
+    pub title: String,
+    pub start: String,
+    pub end: String,
+    #[serde(rename = "extendedProps")]
+    pub extended_props: CalendarEventExtendedProps,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct CalendarRoomRow {
+    #[sqlx(rename = "RBookID")]
+    rbook_id: i32,
+    #[sqlx(rename = "RoomID")]
+    room_id: i32,
+    #[sqlx(rename = "RoomName")]
+    room_name: String,
+    #[sqlx(rename = "StudID")]
+    stud_id: Option<String>,
+    #[sqlx(rename = "StaffID")]
+    staff_id: Option<String>,
+    #[sqlx(rename = "Start")]
+    start: NaiveDateTime,
+    #[sqlx(rename = "End")]
+    end: NaiveDateTime,
+    #[sqlx(rename = "Purpose")]
+    purpose: String,
+    #[sqlx(rename = "RBookStatus")]
+    rbook_status: BookingStatus,
+    #[sqlx(rename = "CheckInMethod")]
+    checkin_method: String,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct CalendarEventRow {
+    #[sqlx(rename = "EBookID")]
+    ebook_id: i32,
+    #[sqlx(rename = "RoomID")]
+    room_id: i32,
+    #[sqlx(rename = "RoomName")]
+    room_name: String,
+    #[sqlx(rename = "StudID")]
+    stud_id: Option<String>,
+    #[sqlx(rename = "StaffID")]
+    staff_id: Option<String>,
+    #[sqlx(rename = "Start")]
+    start: NaiveDateTime,
+    #[sqlx(rename = "End")]
+    end: NaiveDateTime,
+    #[sqlx(rename = "Purpose")]
+    purpose: String,
+    #[sqlx(rename = "EbookStatus")]
+    ebook_status: BookingStatus,
+    #[sqlx(rename = "CheckInMethod")]
+    checkin_method: String,
+}
+
+/// Parse an ISO-8601 date or datetime query parameter into Asia/Kuala_Lumpur (`UTC+8`) `NaiveDateTime`.
+pub fn parse_calendar_datetime_myt(raw: &str) -> Result<NaiveDateTime, AppError> {
+    let trimmed = raw.trim();
+    let myt = chrono::FixedOffset::east_opt(8 * 3600)
+        .ok_or_else(|| AppError::Internal("invalid MYT offset".to_string()))?;
+
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(trimmed) {
+        return Ok(dt.with_timezone(&myt).naive_local());
+    }
+    if let Ok(naive) = NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%dT%H:%M:%S") {
+        return Ok(naive);
+    }
+    if let Ok(naive) = NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%d %H:%M:%S") {
+        return Ok(naive);
+    }
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d") {
+        return date
+            .and_hms_opt(0, 0, 0)
+            .ok_or_else(|| AppError::Validation(format!("invalid date '{trimmed}'")));
+    }
+    Err(AppError::Validation(format!(
+        "invalid calendar datetime '{trimmed}'; expected ISO-8601 date or datetime"
+    )))
+}
+
+/// Format a MYT `NaiveDateTime` as ISO-8601 with explicit `+08:00` offset for FullCalendar.
+pub fn format_myt_iso(dt: NaiveDateTime) -> String {
+    format!("{}+08:00", dt.format("%Y-%m-%dT%H:%M:%S"))
+}
+
+struct RawCalendarEvent {
+    composite_id: String,
+    booking_id: i32,
+    booking_type: &'static str,
+    room_id: i32,
+    room_name: String,
+    stud_id: Option<String>,
+    staff_id: Option<String>,
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+    purpose: String,
+    status: BookingStatus,
+    checkin_method: String,
+}
+
+fn build_calendar_event_dto(actor: &AuthenticatedUser, raw: RawCalendarEvent) -> CalendarEventDto {
+    let is_own = raw.stud_id.as_deref() == Some(actor.user_id.as_str())
+        || raw.staff_id.as_deref() == Some(actor.user_id.as_str());
+    let can_view_details = actor.role == UserRole::Admin || is_own;
+    let owner_id = raw.stud_id.or(raw.staff_id);
+
+    let (title, exposed_purpose, exposed_owner, exposed_checkin, redacted) = if can_view_details {
+        let label = if !raw.purpose.trim().is_empty() {
+            format!("{} · {}", raw.room_name, raw.purpose.trim())
+        } else if let Some(ref owner) = owner_id {
+            format!("{} · {owner}", raw.room_name)
+        } else {
+            raw.room_name.clone()
+        };
+        (
+            label,
+            Some(raw.purpose),
+            owner_id,
+            Some(raw.checkin_method),
+            false,
+        )
+    } else {
+        (
+            format!("Booked — {}", raw.room_name),
+            None,
+            None,
+            None,
+            true,
+        )
+    };
+
+    CalendarEventDto {
+        id: raw.composite_id,
+        title,
+        start: format_myt_iso(raw.start),
+        end: format_myt_iso(raw.end),
+        extended_props: CalendarEventExtendedProps {
+            booking_id: raw.booking_id,
+            booking_type: raw.booking_type.to_string(),
+            room_id: raw.room_id,
+            room_name: raw.room_name,
+            status: raw.status,
+            is_own,
+            redacted,
+            purpose: exposed_purpose,
+            owner_id: exposed_owner,
+            checkin_method: exposed_checkin,
+        },
+    }
+}
+
+pub async fn list_calendar_events(
+    pool: &PgPool,
+    actor: &AuthenticatedUser,
+    query: &CalendarEventQuery,
+) -> Result<Vec<CalendarEventDto>, AppError> {
+    if query.end <= query.start {
+        return Err(AppError::Validation(
+            "calendar end must be after start".to_string(),
+        ));
+    }
+
+    let mut events = Vec::new();
+    let is_admin = actor.role == UserRole::Admin;
+
+    if matches!(
+        query.booking_type,
+        CalendarBookingType::All | CalendarBookingType::Room
+    ) {
+        let rows = sqlx::query_as::<_, CalendarRoomRow>(
+            r#"
+            SELECT rb."RBookID", rb."RoomID", r."RoomName", rb."StudID", rb."StaffID",
+                   rb."Start", rb."End", rb."Purpose", rb."RBookStatus", rb."CheckInMethod"
+            FROM roombookings rb
+            JOIN rooms r ON r."RoomID" = rb."RoomID"
+            WHERE rb."Start" < $1
+              AND rb."End" > $2
+              AND ($3::int IS NULL OR rb."RoomID" = $3)
+            ORDER BY rb."Start" ASC, rb."RBookID" ASC
+            "#,
+        )
+        .bind(query.end)
+        .bind(query.start)
+        .bind(query.room_id)
+        .fetch_all(pool)
+        .await?;
+
+        for row in rows {
+            let is_own = row.stud_id.as_deref() == Some(actor.user_id.as_str())
+                || row.staff_id.as_deref() == Some(actor.user_id.as_str());
+            if !is_admin
+                && !is_own
+                && matches!(
+                    row.rbook_status,
+                    BookingStatus::Cancelled | BookingStatus::Completed
+                )
+            {
+                continue;
+            }
+            events.push(build_calendar_event_dto(
+                actor,
+                RawCalendarEvent {
+                    composite_id: format!("room-{}", row.rbook_id),
+                    booking_id: row.rbook_id,
+                    booking_type: "room",
+                    room_id: row.room_id,
+                    room_name: row.room_name,
+                    stud_id: row.stud_id,
+                    staff_id: row.staff_id,
+                    start: row.start,
+                    end: row.end,
+                    purpose: row.purpose,
+                    status: row.rbook_status,
+                    checkin_method: row.checkin_method,
+                },
+            ));
+        }
+    }
+
+    if matches!(
+        query.booking_type,
+        CalendarBookingType::All | CalendarBookingType::Event
+    ) {
+        let rows = sqlx::query_as::<_, CalendarEventRow>(
+            r#"
+            SELECT eb."EBookID", eb."RoomID", r."RoomName", eb."StudID", eb."StaffID",
+                   eb."Start", eb."End", eb."Purpose", eb."EbookStatus", eb."CheckInMethod"
+            FROM eventbookings eb
+            JOIN rooms r ON r."RoomID" = eb."RoomID"
+            WHERE eb."Start" < $1
+              AND eb."End" > $2
+              AND ($3::int IS NULL OR eb."RoomID" = $3)
+            ORDER BY eb."Start" ASC, eb."EBookID" ASC
+            "#,
+        )
+        .bind(query.end)
+        .bind(query.start)
+        .bind(query.room_id)
+        .fetch_all(pool)
+        .await?;
+
+        for row in rows {
+            let is_own = row.stud_id.as_deref() == Some(actor.user_id.as_str())
+                || row.staff_id.as_deref() == Some(actor.user_id.as_str());
+            if !is_admin
+                && !is_own
+                && matches!(
+                    row.ebook_status,
+                    BookingStatus::Cancelled | BookingStatus::Completed
+                )
+            {
+                continue;
+            }
+            events.push(build_calendar_event_dto(
+                actor,
+                RawCalendarEvent {
+                    composite_id: format!("event-{}", row.ebook_id),
+                    booking_id: row.ebook_id,
+                    booking_type: "event",
+                    room_id: row.room_id,
+                    room_name: row.room_name,
+                    stud_id: row.stud_id,
+                    staff_id: row.staff_id,
+                    start: row.start,
+                    end: row.end,
+                    purpose: row.purpose,
+                    status: row.ebook_status,
+                    checkin_method: row.checkin_method,
+                },
+            ));
+        }
+    }
+
+    events.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.id.cmp(&b.id)));
+    Ok(events)
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::NaiveDate;
@@ -723,5 +1049,99 @@ mod tests {
         assert!(validate_booking_duration(start, valid_end).is_ok());
         assert!(validate_booking_duration(start, start).is_err());
         assert!(validate_booking_duration(start, too_long).is_err());
+    }
+
+    #[test]
+    fn calendar_datetime_parsing_preserves_myt_semantics() {
+        // UTC midnight is 08:00 MYT (+08:00)
+        let utc_parsed = parse_calendar_datetime_myt("2026-12-08T00:00:00Z").unwrap();
+        assert_eq!(format_myt_iso(utc_parsed), "2026-12-08T08:00:00+08:00");
+
+        // Explicit +08:00 offset preserved
+        let myt_parsed = parse_calendar_datetime_myt("2026-12-08T09:30:00+08:00").unwrap();
+        assert_eq!(format_myt_iso(myt_parsed), "2026-12-08T09:30:00+08:00");
+
+        // Date-only string becomes start of day MYT
+        let date_only = parse_calendar_datetime_myt("2026-12-08").unwrap();
+        assert_eq!(format_myt_iso(date_only), "2026-12-08T00:00:00+08:00");
+
+        assert!(parse_calendar_datetime_myt("not-a-date").is_err());
+    }
+
+    #[test]
+    fn calendar_event_redacts_other_users_for_non_admin() {
+        let student = AuthenticatedUser {
+            user_id: "BI21110001".to_string(),
+            role: UserRole::Student,
+            name: "Alice".to_string(),
+            email: "alice@ums.edu.my".to_string(),
+            account_status: crate::domain::auth::AccountStatus::Approved,
+        };
+        let admin = AuthenticatedUser {
+            user_id: "admin1".to_string(),
+            role: UserRole::Admin,
+            name: "Admin".to_string(),
+            email: "admin@ums.edu.my".to_string(),
+            account_status: crate::domain::auth::AccountStatus::Approved,
+        };
+        let start = NaiveDate::from_ymd_opt(2026, 12, 10)
+            .unwrap()
+            .and_hms_opt(10, 0, 0)
+            .unwrap();
+        let end = NaiveDate::from_ymd_opt(2026, 12, 10)
+            .unwrap()
+            .and_hms_opt(11, 0, 0)
+            .unwrap();
+
+        let other_dto = build_calendar_event_dto(
+            &student,
+            RawCalendarEvent {
+                composite_id: "room-42".to_string(),
+                booking_id: 42,
+                booking_type: "room",
+                room_id: 1,
+                room_name: "Seminar Room 1".to_string(),
+                stud_id: Some("BI21119999".to_string()),
+                staff_id: None,
+                start,
+                end,
+                purpose: "Secret Thesis Defense".to_string(),
+                status: BookingStatus::Upcoming,
+                checkin_method: "QR".to_string(),
+            },
+        );
+        assert_eq!(other_dto.id, "room-42");
+        assert_eq!(other_dto.title, "Booked — Seminar Room 1");
+        assert!(other_dto.extended_props.redacted);
+        assert!(!other_dto.extended_props.is_own);
+        assert!(other_dto.extended_props.purpose.is_none());
+        assert!(other_dto.extended_props.owner_id.is_none());
+
+        let admin_dto = build_calendar_event_dto(
+            &admin,
+            RawCalendarEvent {
+                composite_id: "room-42".to_string(),
+                booking_id: 42,
+                booking_type: "room",
+                room_id: 1,
+                room_name: "Seminar Room 1".to_string(),
+                stud_id: Some("BI21119999".to_string()),
+                staff_id: None,
+                start,
+                end,
+                purpose: "Secret Thesis Defense".to_string(),
+                status: BookingStatus::Upcoming,
+                checkin_method: "QR".to_string(),
+            },
+        );
+        assert!(!admin_dto.extended_props.redacted);
+        assert_eq!(
+            admin_dto.extended_props.purpose.as_deref(),
+            Some("Secret Thesis Defense")
+        );
+        assert_eq!(
+            admin_dto.extended_props.owner_id.as_deref(),
+            Some("BI21119999")
+        );
     }
 }

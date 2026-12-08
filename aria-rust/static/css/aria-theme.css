@@ -845,6 +845,169 @@ a:focus-visible {
   border-color: var(--aria-primary-strong);
 }
 
+/* Stitch-Aligned Modern FullCalendar Theme (.fc-theme-modern) */
+.fc-theme-modern {
+  --fc-border-color: #dce4ef;
+  --fc-page-bg-color: #ffffff;
+  --fc-neutral-bg-color: #f4f7fb;
+  --fc-today-bg-color: #f1f5fd;
+  --fc-now-indicator-color: #d97706;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.fc-theme-modern .fc-toolbar.fc-header-toolbar {
+  margin-bottom: 1rem;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.fc-theme-modern .fc-toolbar-title {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #172033;
+  letter-spacing: -0.015em;
+}
+
+.fc-theme-modern .fc-button {
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.fc-theme-modern .fc-button-primary {
+  background: #ffffff;
+  border: 1px solid #dce4ef;
+  color: #4c5a73;
+}
+
+.fc-theme-modern .fc-button-primary:hover,
+.fc-theme-modern .fc-button-primary:focus {
+  background: #eef3fb;
+  border-color: #c2c6d1;
+  color: #0d4f8c;
+}
+
+.fc-theme-modern .fc-button-primary:not(:disabled).fc-button-active,
+.fc-theme-modern .fc-button-primary:not(:disabled):active {
+  background: #0d4f8c;
+  border-color: #0d4f8c;
+  color: #ffffff;
+}
+
+.fc-theme-modern .fc-button-group > .fc-button {
+  border-radius: 0;
+}
+
+.fc-theme-modern .fc-button-group > .fc-button:first-child {
+  border-top-left-radius: 0.5rem;
+  border-bottom-left-radius: 0.5rem;
+}
+
+.fc-theme-modern .fc-button-group > .fc-button:last-child {
+  border-top-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+}
+
+.fc-theme-modern .fc-col-header-cell {
+  background: #f9fbff;
+  padding: 0.45rem 0;
+}
+
+.fc-theme-modern .fc-col-header-cell-cushion {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #172033;
+  text-decoration: none;
+}
+
+.fc-theme-modern .fc-timegrid-slot-label-cushion {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #4c5a73;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-theme-modern .aria-fc-event {
+  border-radius: 0.45rem;
+  border-width: 1px;
+  border-left-width: 3px;
+  padding: 2px 5px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.fc-theme-modern .aria-fc-event:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(13, 79, 140, 0.14);
+}
+
+/* Booking Type Semantics: Navy (Room) vs Teal (Event Hall) */
+.fc-theme-modern .aria-fc-type-room {
+  background-color: #e8f1ff;
+  border-color: #bfd6fb;
+  border-left-color: #0d4f8c;
+  color: #08335a;
+}
+
+.fc-theme-modern .aria-fc-type-event {
+  background-color: #ddf8f3;
+  border-color: #9de8da;
+  border-left-color: #1f9d8b;
+  color: #005046;
+}
+
+/* Status Distinction (distinct from type fill via accent/pattern) */
+.fc-theme-modern .aria-fc-status-ongoing {
+  border-left-color: #d97706;
+  box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.35);
+}
+
+.fc-theme-modern .aria-fc-status-cancelled {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  border-left-color: #ba1a1a;
+  color: #93000a;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.fc-theme-modern .aria-fc-status-completed {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  border-left-color: #64748b;
+  color: #475569;
+  opacity: 0.85;
+}
+
+.fc-theme-modern .aria-fc-event-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.25;
+}
+
+.fc-theme-modern .aria-fc-event-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-theme-modern .aria-fc-event-meta {
+  font-size: 0.65rem;
+  font-weight: 500;
+  opacity: 0.88;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .aria-visually-muted {
   color: var(--aria-text-muted);
 }

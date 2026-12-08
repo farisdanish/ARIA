@@ -103,47 +103,12 @@
 
     <!-- Right Column: Interactive Schedule -->
     <div class="lg:col-span-8">
-      <div class="aria-card p-5 md:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm font-semibold">
-              <i class="fa fa-calendar"></i>
-            </div>
-            <div>
-              <h2 class="text-base font-bold text-slate-900 leading-tight">Live Campus Schedule</h2>
-              <p class="text-xs text-slate-500">View room availability & upcoming bookings</p>
-            </div>
-          </div>
-
-          <!-- Type Selector -->
-          <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl text-xs">
-            <label for="BookTypeSelector" class="font-bold text-slate-500 px-2 uppercase text-[10px]">Type:</label>
-            <select id="BookTypeSelector"
-                    class="bg-white border-0 text-slate-800 font-semibold rounded-lg shadow-xs py-1 px-2.5 text-xs focus:ring-2 focus:ring-blue-500"
-                    onchange="bookOnChange()">
-              <option value="r" selected>Normal Room</option>
-              <option value="e">Event Hall</option>
-            </select>
-          </div>
-
-          <!-- Hidden selectors for FullCalendar compatibility -->
-          <div class="hidden" id="nroomSelectorDiv">
-            <select id="nroomSelector">
-              <option value="all">All</option>
-              {% for r in roomlist %}{% if r.RoomType == "Normal Room" %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endif %}{% endfor %}
-            </select>
-          </div>
-          <div class="hidden" id="eroomSelectorDiv">
-            <select id="eroomSelector" disabled>
-              <option value="all">All</option>
-              {% for r in roomlist %}{% if r.RoomType == "Event Room" %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endif %}{% endfor %}
-            </select>
-          </div>
-        </div>
-
-        <!-- FullCalendar Container with modern CSS custom token overrides -->
-        <div id="calendar" class="fc-theme-modern rounded-xl overflow-hidden min-h-[580px]"></div>
-      </div>
+      {% set calendar_title = 'Live Campus Schedule' %}
+      {% set calendar_subtitle = 'Click any future date to book a room or event hall' %}
+      {% set calendar_role = 'student' %}
+      {% set calendar_enable_date_click = 'true' %}
+      {% set calendar_discovery_target = '#discovery-sidebar-content' %}
+      {% include 'partials/_calendar_widget.html' %}
     </div>
   </div>
 </div>
@@ -196,147 +161,12 @@
 {% endblock %}
 
 {% block custom_scripts %}
-<!-- Calendar Script -->
 <script>
-  function getDateWithoutTime(dt) {
-    dt.setHours(0, 0, 0, 0);
-    return dt;
-  }
-
-  function bookOnChange() {
-    const val = document.getElementById('BookTypeSelector').value;
-    const nroomSel = document.getElementById('nroomSelector');
-    const eroomSel = document.getElementById('eroomSelector');
-
-    if (val === "r") {
-      eroomSel.disabled = true;
-      nroomSel.disabled = false;
-      nroomSel.value = "all";
-    } else {
-      nroomSel.disabled = true;
-      eroomSel.disabled = false;
-      eroomSel.value = "all";
+  document.addEventListener('DOMContentLoaded', function () {
+    const root = document.querySelector('[data-aria-calendar-root]');
+    if (root && window.AriaCalendar) {
+      window.AriaCalendar.mount(root);
     }
-
-    // Refresh Discovery Sidebar via HTMX
-    htmx.ajax('GET', '/rooms/discovery?type=' + val, '#discovery-sidebar-content');
-
-    // Refresh Calendar
-    const activeSelector = (val === 'r') ? nroomSel : eroomSel;
-    activeSelector.dispatchEvent(new Event('change'));
-  }
-
-  function initCalendar() {
-    if (typeof FullCalendar === 'undefined') {
-      setTimeout(initCalendar, 100);
-      return;
-    }
-      const selector1 = document.querySelector("#nroomSelector");
-      const selector2 = document.querySelector("#eroomSelector");
-      const selector3 = document.querySelector("#BookTypeSelector");
-      const calendarEl = document.getElementById('calendar');
-      if (!calendarEl) return;
-
-      const calendar = new FullCalendar.Calendar(calendarEl, {
-        initialView: 'dayGridMonth',
-        eventDisplay: 'block',
-        selectable: true,
-        headerToolbar: {
-          left: 'prev,next today',
-          center: 'title',
-          right: window.innerWidth < 768 ? 'dayGridMonth,timeGridDay' : 'dayGridMonth,timeGridWeek,timeGridDay'
-        },
-        eventDidMount: function(arg) {
-          const val = selector1 ? selector1.value : 'all';
-          const val2 = selector2 ? selector2.value : 'all';
-          const val3 = selector3 ? selector3.value : 'r';
-
-          if (val3 === "r") {
-            if (!(val === arg.event.extendedProps.location || val === "all")) {
-              arg.el.style.display = "none";
-            }
-          } else if (val3 === "e") {
-            if (!(val2 === arg.event.extendedProps.location || val2 === "all")) {
-              arg.el.style.display = "none";
-            }
-          }
-        },
-        events: function(fetchInfo, successCallback, failureCallback) {
-          const valBookType = selector3 ? selector3.value : 'r';
-          if (valBookType === "r") {
-            successCallback([
-              {% for row in roombookings %}
-                {
-                  id: {{ row.RBookID|tojson }},
-                  title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
-                  start: {{ row.Start|tojson }},
-                  end: {{ row.End|tojson }},
-                  description: {{ (row.Purpose or '')|tojson }},
-                  extendedProps: {
-                    location: {{ row.RoomID|tojson }},
-                    status: {{ (row.RBookStatus or '')|tojson }}
-                  }
-                },
-              {% endfor %}
-            ]);
-          } else {
-            successCallback([
-              {% for row in eventbookings %}
-                {
-                  id: {{ row.EBookID|tojson }},
-                  title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
-                  start: {{ row.Start|tojson }},
-                  end: {{ row.End|tojson }},
-                  description: {{ (row.Purpose or '')|tojson }},
-                  extendedProps: {
-                    location: {{ row.RoomID|tojson }},
-                    status: {{ (row.EBookStatus or '')|tojson }}
-                  }
-                },
-              {% endfor %}
-            ]);
-          }
-        },
-        dateClick: function(info) {
-          const clickedDate = getDateWithoutTime(new Date(info.date));
-          const nowDate = getDateWithoutTime(new Date());
-          const valBookType = selector3 ? selector3.value : 'r';
-
-          if (clickedDate >= nowDate) {
-            if (valBookType === "r") {
-              window.dispatchEvent(new CustomEvent('open-rbook-modal'));
-              const s = document.getElementById('rbookstart');
-              const e = document.getElementById('rbookend');
-              if (s) s.value = info.dateStr;
-              if (e) e.value = info.dateStr;
-            } else {
-              window.dispatchEvent(new CustomEvent('open-ebook-modal'));
-              const s = document.getElementById('ebookstart');
-              const e = document.getElementById('ebookend');
-              if (s) s.value = info.dateStr;
-              if (e) e.value = info.dateStr;
-            }
-          } else {
-            if (window.showToast) {
-              window.showToast('warning', 'Cannot select past date.');
-            } else {
-              alert('Cannot select past date.');
-            }
-          }
-        }
-      });
-
-      calendar.render();
-
-      if (selector1) selector1.addEventListener('change', () => calendar.refetchEvents());
-      if (selector2) selector2.addEventListener('change', () => calendar.refetchEvents());
-      if (selector3) selector3.addEventListener('change', () => calendar.refetchEvents());
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initCalendar);
-  } else {
-    initCalendar();
-  }
+  });
 </script>
 {% endblock %}

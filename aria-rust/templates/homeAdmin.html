@@ -84,51 +84,13 @@
   <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 
     <!-- Left Column: Live Operational Schedule -->
-    <section class="xl:col-span-8 bg-white rounded-xl border border-[#dce4ef] p-5 sm:p-6 shadow-2xs">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#dce4ef]">
-        <div>
-          <h2 class="font-display text-base font-bold text-[#172033]">Live Operational Schedule</h2>
-          <p class="text-xs text-[#4c5a73]">Weekly room allocations &amp; verified academic sessions</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <select id="BookTypeSelector" onchange="bookOnChange()"
-                  aria-label="Filter booking type"
-                  class="rounded-lg border border-[#dce4ef] bg-[#f4f7fb] px-3 py-1.5 text-xs font-semibold text-[#172033] focus:outline-none focus:ring-2 focus:ring-[#0d4f8c]">
-            <option value="r" selected>All Rooms</option>
-            <option value="e">Event Halls</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Legend -->
-      <div class="flex flex-wrap items-center gap-4 py-3 text-xs text-[#4c5a73]">
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-xs bg-[#0d4f8c]/20 border border-[#0d4f8c]"></span> Room Booking
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-xs bg-[#1f9d8b]/20 border border-[#1f9d8b]"></span> Event Hall
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-xs bg-[#d97706]/20 border border-[#d97706]"></span> Upcoming / Active
-        </span>
-      </div>
-
-      <!-- Hidden selectors for FullCalendar filtering -->
-      <div class="hidden" id="nroomSelectorDiv">
-        <select id="nroomSelector">
-          <option value="all">All</option>
-          {% for r in roomlist %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="hidden" id="eroomSelectorDiv">
-        <select id="eroomSelector" disabled>
-          <option value="all">All</option>
-          {% for r in roomlist %}<option value="{{ r.RoomID }}">{{ r.RoomName }}</option>{% endfor %}
-        </select>
-      </div>
-
-      <div id="calendar" class="fc-theme-modern rounded-xl overflow-hidden min-h-[560px]"></div>
-    </section>
+    <div class="xl:col-span-8">
+      {% set calendar_title = 'Live Operational Schedule' %}
+      {% set calendar_subtitle = 'Weekly room allocations & verified academic sessions' %}
+      {% set calendar_role = 'admin' %}
+      {% set calendar_enable_date_click = 'false' %}
+      {% include 'partials/_calendar_widget.html' %}
+    </div>
 
     <!-- Right Rail: Upcoming Booking Queue + Monthly Utilization Report -->
     <aside class="xl:col-span-4 space-y-6">
@@ -225,116 +187,11 @@
 
 {% block custom_scripts %}
 <script>
-  function bookOnChange() {
-    const val = document.getElementById('BookTypeSelector').value;
-    const nroomSel = document.getElementById('nroomSelector');
-    const eroomSel = document.getElementById('eroomSelector');
-
-    if (val === "r") {
-      eroomSel.disabled = true;
-      nroomSel.disabled = false;
-      nroomSel.value = "all";
-    } else {
-      nroomSel.disabled = true;
-      eroomSel.disabled = false;
-      eroomSel.value = "all";
+  document.addEventListener('DOMContentLoaded', function () {
+    const root = document.querySelector('[data-aria-calendar-root]');
+    if (root && window.AriaCalendar) {
+      window.AriaCalendar.mount(root);
     }
-
-    const activeSelector = (val === 'r') ? nroomSel : eroomSel;
-    activeSelector.dispatchEvent(new Event('change'));
-  }
-
-  function initCalendar() {
-    if (typeof FullCalendar === 'undefined') {
-      setTimeout(initCalendar, 100);
-      return;
-    }
-    const selector1 = document.querySelector("#nroomSelector");
-    const selector2 = document.querySelector("#eroomSelector");
-    const selector3 = document.querySelector("#BookTypeSelector");
-    const calendarEl = document.getElementById('calendar');
-    if (!calendarEl) return;
-
-    const calendar = new FullCalendar.Calendar(calendarEl, {
-      initialView: window.innerWidth < 768 ? 'dayGridMonth' : 'timeGridWeek',
-      slotMinTime: '08:00:00',
-      slotMaxTime: '22:00:00',
-      allDaySlot: false,
-      eventDisplay: 'block',
-      selectable: true,
-      headerToolbar: {
-        left: 'prev,next today',
-        center: 'title',
-        right: window.innerWidth < 768 ? 'dayGridMonth,timeGridDay' : 'dayGridMonth,timeGridWeek,timeGridDay'
-      },
-      eventDidMount: function(arg) {
-        const val = selector1 ? selector1.value : 'all';
-        const val2 = selector2 ? selector2.value : 'all';
-        const val3 = selector3 ? selector3.value : 'r';
-
-        if (val3 === "r") {
-          if (!(val === String(arg.event.extendedProps.location) || val === "all")) {
-            arg.el.style.display = "none";
-          }
-        } else if (val3 === "e") {
-          if (!(val2 === String(arg.event.extendedProps.location) || val2 === "all")) {
-            arg.el.style.display = "none";
-          }
-        }
-      },
-      events: function(fetchInfo, successCallback, failureCallback) {
-        const valBookType = selector3 ? selector3.value : 'r';
-        if (valBookType === "r") {
-          successCallback([
-            {% for row in roombookings %}
-              {
-                id: {{ row.RBookID|tojson }},
-                title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
-                start: {{ row.Start|tojson }},
-                end: {{ row.End|tojson }},
-                backgroundColor: '#dbeafe',
-                borderColor: '#0d4f8c',
-                textColor: '#08335a',
-                extendedProps: {
-                  location: {{ row.RoomID|tojson }},
-                  status: {{ (row.RBookStatus or '')|tojson }}
-                }
-              },
-            {% endfor %}
-          ]);
-        } else {
-          successCallback([
-            {% for row in eventbookings %}
-              {
-                id: {{ row.EBookID|tojson }},
-                title: {{ (row.StudID if row.StudID else row.StaffID)|tojson }},
-                start: {{ row.Start|tojson }},
-                end: {{ row.End|tojson }},
-                backgroundColor: '#ccfbf1',
-                borderColor: '#1f9d8b',
-                textColor: '#115e59',
-                extendedProps: {
-                  location: {{ row.RoomID|tojson }},
-                  status: {{ (row.EBookStatus or '')|tojson }}
-                }
-              },
-            {% endfor %}
-          ]);
-        }
-      }
-    });
-
-    calendar.render();
-
-    if (selector1) selector1.addEventListener('change', () => calendar.refetchEvents());
-    if (selector2) selector2.addEventListener('change', () => calendar.refetchEvents());
-    if (selector3) selector3.addEventListener('change', () => calendar.refetchEvents());
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initCalendar);
-  } else {
-    initCalendar();
-  }
+  });
 </script>
 {% endblock %}

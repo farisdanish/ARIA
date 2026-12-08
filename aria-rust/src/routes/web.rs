@@ -207,6 +207,7 @@ pub async fn student_dashboard(
         .unwrap_or_default();
     let mut ctx = base_ctx("/homeStud", Some(&sess.user));
     ctx["rooms"] = json!(rooms);
+    ctx["roomlist"] = json!(rooms);
     ctx["announcements"] = json!(announcements);
     ctx["rbookings"] = json!(rbookings);
     ctx["upcoming_count"] = json!(rbookings.len());
@@ -237,6 +238,7 @@ pub async fn staff_dashboard(
         .unwrap_or_default();
     let mut ctx = base_ctx("/homeStaff", Some(&sess.user));
     ctx["rooms"] = json!(rooms);
+    ctx["roomlist"] = json!(rooms);
     ctx["announcements"] = json!(announcements);
     ctx["rbookings"] = json!(rbookings);
     ctx["upcoming_count"] = json!(rbookings.len());

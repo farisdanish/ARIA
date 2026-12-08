@@ -77,6 +77,11 @@ pub fn build_router(state: AppState) -> Router {
             "/api/event-bookings/{id}/cancel",
             post(routes::bookings::cancel_event),
         )
+        .route(
+            "/api/calendar/events",
+            get(routes::bookings::calendar_events),
+        )
+        .route("/api/calendar/events", get(routes::bookings::calendar_events))
         .route("/api/qr/issue", post(routes::qr::issue))
         .route("/api/qr/redeem", post(routes::qr::redeem))
         .route(
