@@ -711,7 +711,11 @@ pub async fn checkin_qr_page(
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
     let mut ctx = base_ctx("/checkin/qr", sess.as_ref().map(|x| &x.user));
-    if let Some(token) = params.get("token").map(|v| v.trim()).filter(|v| !v.is_empty()) {
+    if let Some(token) = params
+        .get("token")
+        .map(|v| v.trim())
+        .filter(|v| !v.is_empty())
+    {
         let Some(active) = sess.as_ref() else {
             return Ok(Redirect::to("/login").into_response());
         };
@@ -719,7 +723,11 @@ pub async fn checkin_qr_page(
             .get("booking_id")
             .and_then(|v| v.parse::<i32>().ok())
             .unwrap_or(0);
-        let booking_type = match params.get("booking_type").map(|v| v.to_lowercase()).as_deref() {
+        let booking_type = match params
+            .get("booking_type")
+            .map(|v| v.to_lowercase())
+            .as_deref()
+        {
             Some("event") => BookingType::Event,
             _ => BookingType::Room,
         };
@@ -759,9 +767,11 @@ pub async fn checkin_qr_page(
             }
         }
     }
-    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "checkin_qr.html", ctx)
-        .await?
-        .into_response())
+    Ok(
+        render_page_for_session(&s, &jar, sess.as_ref(), "checkin_qr.html", ctx)
+            .await?
+            .into_response(),
+    )
 }
 pub async fn ui_pulse() -> Json<Value> {
     Json(json!({ "status": "ok", "timestamp": now_myt().to_string() }))

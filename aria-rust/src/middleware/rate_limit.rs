@@ -143,6 +143,9 @@ mod tests {
     fn default_bucket_allows_normal_browsing() {
         assert_eq!(route_bucket("/"), ("default", 120, 60));
         assert_eq!(route_bucket("/login"), ("login", 10, 60));
-        assert_eq!(route_bucket("/process_scanner_frame"), ("face_enroll", 30, 60));
+        assert_eq!(
+            route_bucket("/process_scanner_frame"),
+            ("face_enroll", 30, 60)
+        );
     }
 }

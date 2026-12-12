@@ -722,10 +722,7 @@ pub async fn delete_demo_log_post(
     Ok(Redirect::to("/ManageDemoLogs").into_response())
 }
 
-async fn record_registered_face(
-    db: &sqlx::PgPool,
-    user: &crate::domain::auth::AuthenticatedUser,
-) {
+async fn record_registered_face(db: &sqlx::PgPool, user: &crate::domain::auth::AuthenticatedUser) {
     let (stud_id, staff_id) = match user.role {
         UserRole::Student => (Some(user.user_id.as_str()), None),
         UserRole::Staff => (None, Some(user.user_id.as_str())),
