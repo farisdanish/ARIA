@@ -1,10 +1,11 @@
 use axum::{
     Json,
     extract::{Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
+    response::{Html, IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::{
     domain::auth::{
@@ -64,13 +65,35 @@ pub async fn register(
 pub struct CheckIdQuery {
     pub user_id: Option<String>,
     pub id: Option<String>,
+    #[serde(rename = "StudID")]
+    pub stud_id: Option<String>,
+    #[serde(rename = "StaffID")]
+    pub staff_id: Option<String>,
 }
 
 pub async fn check_id(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Query(query): Query<CheckIdQuery>,
-) -> Result<Json<Value>, AppError> {
-    let candidate = query.user_id.or(query.id).unwrap_or_default();
+) -> Result<Response, AppError> {
+    let candidate = query
+        .user_id
+        .or(query.id)
+        .or(query.stud_id)
+        .or(query.staff_id)
+        .unwrap_or_default();
+    if headers.contains_key("hx-request") {
+        if candidate.trim().is_empty() {
+            return Ok(Html(String::new()).into_response());
+        }
+        let available = is_user_id_available(&state.db, &candidate).await?;
+        let html = if available {
+            "<span class=\"text-emerald-600 font-semibold\"><i class=\"fa fa-check-circle\"></i> Available</span>"
+        } else {
+            "<span class=\"text-rose-600 font-semibold\"><i class=\"fa fa-times-circle\"></i> Already taken</span>"
+        };
+        return Ok(Html(html.to_string()).into_response());
+    }
     let available = is_user_id_available(&state.db, &candidate).await?;
-    Ok(Json(json!({ "available": available })))
+    Ok(Json(json!({ "available": available })).into_response())
 }

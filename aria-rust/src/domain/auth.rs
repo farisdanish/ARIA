@@ -94,6 +94,14 @@ pub fn verify_bcrypt(password: &str, hash: &str) -> bool {
     bcrypt::verify(password, hash).unwrap_or(false)
 }
 
+async fn verify_bcrypt_async(password: &str, hash: &str) -> bool {
+    let pw = password.to_string();
+    let h = hash.to_string();
+    tokio::task::spawn_blocking(move || verify_bcrypt(&pw, &h))
+        .await
+        .unwrap_or(false)
+}
+
 /// Authenticate a user across `student`, `staff`, and `admin` tables.
 ///
 /// Mirrors `AuthService.authenticate_user`:
@@ -120,7 +128,7 @@ pub async fn authenticate_user(
                 student.account_status.to_string(),
             ));
         }
-        if !verify_bcrypt(password, &student.stud_password) {
+        if !verify_bcrypt_async(password, &student.stud_password).await {
             return Err(AppError::InvalidCredentials);
         }
         return Ok(AuthenticatedUser {
@@ -148,7 +156,7 @@ pub async fn authenticate_user(
                 staff.account_status.to_string(),
             ));
         }
-        if !verify_bcrypt(password, &staff.staff_password) {
+        if !verify_bcrypt_async(password, &staff.staff_password).await {
             return Err(AppError::InvalidCredentials);
         }
         return Ok(AuthenticatedUser {
@@ -171,7 +179,7 @@ pub async fn authenticate_user(
     .fetch_optional(pool)
     .await?
     {
-        if !verify_bcrypt(password, &admin.admin_password) {
+        if !verify_bcrypt_async(password, &admin.admin_password).await {
             return Err(AppError::InvalidCredentials);
         }
         return Ok(AuthenticatedUser {

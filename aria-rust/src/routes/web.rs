@@ -17,6 +17,7 @@ use crate::{
         access_log::list_access_logs,
         auth::{UserRole, authenticate_user},
         booking::{BookingStatus, list_event_bookings, list_room_bookings},
+        qr::{BookingType, redeem_qr_token},
         room::{RoomStatus, list_rooms_with_status},
         supporting::{list_announcements, list_demo_visit_logs, list_feedback, list_reports},
     },
@@ -25,6 +26,7 @@ use crate::{
         WebSessionRecord, clear_web_session, load_web_session, pop_flashes, set_web_session,
         user_template_value, verify_csrf_token,
     },
+    routes::device::set_door_unlock_pulse,
     state::AppState,
     templates::{render_template, render_template_with_request},
 };
@@ -141,8 +143,15 @@ pub async fn login_post(
             let jar = set_web_session(&state, jar, &user).await?;
             Ok((jar, Redirect::to(redirect_to)).into_response())
         }
-        Err(_) => {
-            let ctx = base_ctx("/login", None);
+        Err(err) => {
+            let mut ctx = base_ctx("/login", None);
+            let msg = match err {
+                AppError::AccountNotApproved(status) => {
+                    format!("Your account is currently {status}. Please wait for admin approval.")
+                }
+                _ => "Invalid User ID or password.".to_string(),
+            };
+            ctx["login_error"] = json!(msg);
             Ok(render_page(&state, "login.html", ctx)?.into_response())
         }
     }
@@ -698,17 +707,61 @@ pub async fn feedback_page(
 pub async fn checkin_qr_page(
     State(s): State<AppState>,
     jar: CookieJar,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
-    Ok(render_page_for_session(
-        &s,
-        &jar,
-        sess.as_ref(),
-        "checkin_qr.html",
-        base_ctx("/checkin/qr", sess.as_ref().map(|x| &x.user)),
-    )
-    .await?
-    .into_response())
+    let mut ctx = base_ctx("/checkin/qr", sess.as_ref().map(|x| &x.user));
+    if let Some(token) = params.get("token").map(|v| v.trim()).filter(|v| !v.is_empty()) {
+        let Some(active) = sess.as_ref() else {
+            return Ok(Redirect::to("/login").into_response());
+        };
+        let booking_id = params
+            .get("booking_id")
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or(0);
+        let booking_type = match params.get("booking_type").map(|v| v.to_lowercase()).as_deref() {
+            Some("event") => BookingType::Event,
+            _ => BookingType::Room,
+        };
+        if booking_id <= 0 {
+            ctx["success"] = json!(false);
+            ctx["message"] = json!("Invalid QR check-in link (missing booking ID).");
+        } else {
+            match redeem_qr_token(
+                &s.db,
+                booking_type,
+                booking_id,
+                token,
+                Some(&active.user.user_id),
+                now_myt(),
+            )
+            .await
+            {
+                Ok(res) => {
+                    let _ = set_door_unlock_pulse(
+                        &s.valkey,
+                        res.room_id,
+                        "qr_redeemed",
+                        Some(res.booking_id),
+                        res.actor_id.clone(),
+                    )
+                    .await;
+                    ctx["success"] = json!(true);
+                    ctx["message"] = json!(format!(
+                        "Checked in to Room #{} for booking #{}.",
+                        res.room_id, res.booking_id
+                    ));
+                }
+                Err(err) => {
+                    ctx["success"] = json!(false);
+                    ctx["message"] = json!(err.to_string());
+                }
+            }
+        }
+    }
+    Ok(render_page_for_session(&s, &jar, sess.as_ref(), "checkin_qr.html", ctx)
+        .await?
+        .into_response())
 }
 pub async fn ui_pulse() -> Json<Value> {
     Json(json!({ "status": "ok", "timestamp": now_myt().to_string() }))

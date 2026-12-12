@@ -8,6 +8,13 @@
     <p class="text-sm text-[#4c5a73] mt-1">Enter your university credentials to access your dashboard.</p>
   </div>
 
+  {% if login_error %}
+  <div role="alert" class="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2.5">
+    <i class="fa fa-exclamation-circle text-rose-600 shrink-0" aria-hidden="true"></i>
+    <span>{{ login_error }}</span>
+  </div>
+  {% endif %}
+
   <form method="POST" hx-boost="false" class="space-y-5" x-data="{ showPassword: false }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
