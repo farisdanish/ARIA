@@ -1,8 +1,9 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use axum::{
     Form, Json,
-    extract::State,
+    extract::{Query, State},
     http::HeaderMap,
     response::{Html, IntoResponse, Redirect, Response},
 };
@@ -15,8 +16,8 @@ use crate::{
     domain::{
         access_log::list_access_logs,
         auth::{UserRole, authenticate_user},
-        booking::{list_event_bookings, list_room_bookings},
-        room::list_rooms_with_status,
+        booking::{BookingStatus, list_event_bookings, list_room_bookings},
+        room::{RoomStatus, list_rooms_with_status},
         supporting::{list_announcements, list_demo_visit_logs, list_feedback, list_reports},
     },
     error::AppError,
@@ -87,7 +88,20 @@ pub async fn public_home(
     jar: CookieJar,
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&state, &jar).await.ok().flatten();
-    let ctx = base_ctx("/", sess.as_ref().map(|s| &s.user));
+    let rooms = list_rooms_with_status(&state.db, None, now_myt())
+        .await
+        .unwrap_or_default();
+    let announcements = list_announcements(&state.db).await.unwrap_or_default();
+    let available_rooms = rooms
+        .iter()
+        .filter(|r| r.room_status == RoomStatus::Available)
+        .count();
+    let mut ctx = base_ctx("/", sess.as_ref().map(|s| &s.user));
+    ctx["rooms"] = json!(rooms);
+    ctx["roomlist"] = json!(rooms);
+    ctx["announcements"] = json!(announcements);
+    ctx["total_rooms"] = json!(rooms.len());
+    ctx["available_rooms"] = json!(available_rooms);
     Ok(
         render_page_for_session(&state, &jar, sess.as_ref(), "home.html", ctx)
             .await?
@@ -205,12 +219,34 @@ pub async fn student_dashboard(
     let rbookings = list_room_bookings(&state.db, &sess.user)
         .await
         .unwrap_or_default();
+    let ebookings = list_event_bookings(&state.db, &sess.user)
+        .await
+        .unwrap_or_default();
+    let reg_face_exist: bool = sqlx::query_scalar(
+        r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
+    )
+    .bind(&sess.user.user_id)
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or(false);
+    let upcoming_count = rbookings
+        .iter()
+        .filter(|b| b.rbook_status == BookingStatus::Upcoming)
+        .count()
+        + ebookings
+            .iter()
+            .filter(|b| b.ebook_status == BookingStatus::Upcoming)
+            .count();
     let mut ctx = base_ctx("/homeStud", Some(&sess.user));
     ctx["rooms"] = json!(rooms);
     ctx["roomlist"] = json!(rooms);
     ctx["announcements"] = json!(announcements);
     ctx["rbookings"] = json!(rbookings);
-    ctx["upcoming_count"] = json!(rbookings.len());
+    ctx["ebookings"] = json!(ebookings);
+    ctx["roombookings"] = json!(rbookings);
+    ctx["eventbookings"] = json!(ebookings);
+    ctx["regFaceExist"] = json!(reg_face_exist);
+    ctx["upcoming_count"] = json!(upcoming_count);
     ctx["total_rooms"] = json!(rooms.len());
     Ok(
         render_page_for_session(&state, &jar, Some(&sess), "homeStud.html", ctx)
@@ -236,12 +272,34 @@ pub async fn staff_dashboard(
     let rbookings = list_room_bookings(&state.db, &sess.user)
         .await
         .unwrap_or_default();
+    let ebookings = list_event_bookings(&state.db, &sess.user)
+        .await
+        .unwrap_or_default();
+    let reg_face_exist: bool = sqlx::query_scalar(
+        r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
+    )
+    .bind(&sess.user.user_id)
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or(false);
+    let upcoming_count = rbookings
+        .iter()
+        .filter(|b| b.rbook_status == BookingStatus::Upcoming)
+        .count()
+        + ebookings
+            .iter()
+            .filter(|b| b.ebook_status == BookingStatus::Upcoming)
+            .count();
     let mut ctx = base_ctx("/homeStaff", Some(&sess.user));
     ctx["rooms"] = json!(rooms);
     ctx["roomlist"] = json!(rooms);
     ctx["announcements"] = json!(announcements);
     ctx["rbookings"] = json!(rbookings);
-    ctx["upcoming_count"] = json!(rbookings.len());
+    ctx["ebookings"] = json!(ebookings);
+    ctx["roombookings"] = json!(rbookings);
+    ctx["eventbookings"] = json!(ebookings);
+    ctx["regFaceExist"] = json!(reg_face_exist);
+    ctx["upcoming_count"] = json!(upcoming_count);
     ctx["total_rooms"] = json!(rooms.len());
     Ok(
         render_page_for_session(&state, &jar, Some(&sess), "homeStaff.html", ctx)
@@ -463,41 +521,63 @@ pub async fn register_face_page(
 pub async fn rooms_discovery(
     State(s): State<AppState>,
     jar: CookieJar,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
-    let rooms = list_rooms_with_status(&s.db, None, now_myt())
+    let room_type_filter = params.get("type").map(|v| v.as_str()).unwrap_or("");
+    let query_filter = params
+        .get("q")
+        .map(|v| v.trim().to_lowercase())
+        .unwrap_or_default();
+    let mut rooms = list_rooms_with_status(&s.db, None, now_myt())
         .await
         .unwrap_or_default();
+    if room_type_filter == "r" {
+        rooms.retain(|r| r.room_type.as_deref() == Some("Normal Room"));
+    } else if room_type_filter == "e" {
+        rooms.retain(|r| r.room_type.as_deref() != Some("Normal Room"));
+    }
+    if !query_filter.is_empty() {
+        rooms.retain(|r| r.room_name.to_lowercase().contains(&query_filter));
+    }
     let mut ctx = base_ctx("/rooms/discovery", sess.as_ref().map(|x| &x.user));
     ctx["rooms"] = json!(rooms);
     Ok(render_page_for_session(
         &s,
         &jar,
         sess.as_ref(),
-        "partials/rooms_discovery.html",
-        ctx.clone(),
+        "partials/_room_discovery_list.html",
+        ctx,
     )
-    .await
-    .or_else(|_| render_page(&s, "home.html", ctx))?
+    .await?
     .into_response())
 }
 pub async fn announcements_feed(
     State(s): State<AppState>,
     jar: CookieJar,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
-    let announcements = list_announcements(&s.db).await.unwrap_or_default();
+    let search = params
+        .get("search")
+        .map(|v| v.trim().to_lowercase())
+        .unwrap_or_default();
+    let mut announcements = list_announcements(&s.db).await.unwrap_or_default();
+    if !search.is_empty() {
+        announcements.retain(|a| {
+            a.title.to_lowercase().contains(&search) || a.content.to_lowercase().contains(&search)
+        });
+    }
     let mut ctx = base_ctx("/announcements/feed", sess.as_ref().map(|x| &x.user));
     ctx["announcements"] = json!(announcements);
     Ok(render_page_for_session(
         &s,
         &jar,
         sess.as_ref(),
-        "partials/announcements_feed.html",
-        ctx.clone(),
+        "partials/_announcement_list.html",
+        ctx,
     )
-    .await
-    .or_else(|_| render_page(&s, "home.html", ctx))?
+    .await?
     .into_response())
 }
 pub async fn announcement_view(
@@ -525,31 +605,39 @@ pub async fn announcement_view(
 pub async fn filter_bookings(
     State(s): State<AppState>,
     jar: CookieJar,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Result<Response, AppError> {
     let Some(sess) = load_web_session(&s, &jar).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
-    let rbookings = list_room_bookings(&s.db, &sess.user)
+    let kind = params.get("type").map(|v| v.as_str()).unwrap_or("room");
+    let status_filter = params
+        .get("status")
+        .map(|v| v.trim().to_lowercase())
+        .unwrap_or_default();
+    let mut rbookings = list_room_bookings(&s.db, &sess.user)
         .await
         .unwrap_or_default();
-    let ebookings = list_event_bookings(&s.db, &sess.user)
+    let mut ebookings = list_event_bookings(&s.db, &sess.user)
         .await
         .unwrap_or_default();
+    if !status_filter.is_empty() && status_filter != "all" {
+        rbookings.retain(|b| format!("{:?}", b.rbook_status).to_lowercase() == status_filter);
+        ebookings.retain(|b| format!("{:?}", b.ebook_status).to_lowercase() == status_filter);
+    }
     let mut ctx = base_ctx("/filter-bookings", Some(&sess.user));
     ctx["rbookings"] = json!(rbookings);
     ctx["ebookings"] = json!(ebookings);
     ctx["room_bookings"] = json!(rbookings);
     ctx["event_bookings"] = json!(ebookings);
-    Ok(render_page_for_session(
-        &s,
-        &jar,
-        Some(&sess),
-        "partials/bookings_list.html",
-        ctx.clone(),
-    )
-    .await
-    .or_else(|_| render_page(&s, "studBookings.html", ctx))?
-    .into_response())
+    let tpl = if kind == "event" {
+        "partials/_event_bookings_table.html"
+    } else {
+        "partials/_room_bookings_table.html"
+    };
+    Ok(render_page_for_session(&s, &jar, Some(&sess), tpl, ctx)
+        .await?
+        .into_response())
 }
 pub async fn toast_partial(
     State(s): State<AppState>,
@@ -558,7 +646,7 @@ pub async fn toast_partial(
     let sess = load_web_session(&s, &jar).await.ok().flatten();
     let ctx = base_ctx("/toast-partial", sess.as_ref().map(|x| &x.user));
     Ok(
-        render_page_for_session(&s, &jar, sess.as_ref(), "partials/toast.html", ctx)
+        render_page_for_session(&s, &jar, sess.as_ref(), "partials/_toast.html", ctx)
             .await
             .unwrap_or_else(|_| Html(String::new()))
             .into_response(),

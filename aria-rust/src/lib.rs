@@ -220,6 +220,10 @@ pub fn build_router(state: AppState) -> Router {
             "/register_face_upload",
             post(routes::web_mutations::register_face_upload_post),
         )
+        .route(
+            "/process_scanner_frame",
+            post(routes::web_mutations::process_scanner_frame_post),
+        )
         .route("/ViewRoomAccessLog", get(routes::web::view_access_logs))
         .route(
             "/deleteRAccessLog/{id}/",

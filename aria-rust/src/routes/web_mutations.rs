@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use axum::{
+    Json,
     body::Bytes,
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
@@ -9,6 +10,7 @@ use axum::{
 use axum_extra::extract::CookieJar;
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use chrono::{NaiveDate, NaiveDateTime};
+use redis::AsyncCommands;
 
 use crate::{
     domain::{
@@ -711,6 +713,159 @@ pub async fn register_face_upload_post(
         }
     }
     Ok(Redirect::to("/register_face").into_response())
+}
+
+pub async fn process_scanner_frame_post(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    const TRAIN_LIMIT: i64 = 9;
+    const MAX_FRAME_BYTES: usize = 5 * 1024 * 1024;
+
+    let empty_fields = HashMap::new();
+    let sess = require_session_csrf(&state, &jar, &headers, &empty_fields).await?;
+
+    let payload: serde_json::Value = match serde_json::from_slice(&body) {
+        Ok(v) => v,
+        Err(_) => {
+            return Ok((
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "status": "error",
+                    "message": "Invalid JSON payload"
+                })),
+            )
+                .into_response());
+        }
+    };
+
+    let Some(raw_image) = payload.get("image").and_then(|v| v.as_str()) else {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "status": "error",
+                "message": "No image data"
+            })),
+        )
+            .into_response());
+    };
+
+    let b64_part = raw_image
+        .split_once(',')
+        .map(|(_, rest)| rest)
+        .unwrap_or(raw_image)
+        .trim();
+    let Ok(image_bytes) = B64.decode(b64_part) else {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "status": "error",
+                "message": "Invalid base64 image data"
+            })),
+        )
+            .into_response());
+    };
+    if image_bytes.is_empty() || image_bytes.len() > MAX_FRAME_BYTES {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "status": "error",
+                "message": "Image frame is empty or exceeds 5 MiB limit"
+            })),
+        )
+            .into_response());
+    }
+
+    let url = format!(
+        "{}/ml/embed",
+        state.config.ml_service_url.trim_end_matches('/')
+    );
+    let mut req = state
+        .http_client
+        .post(&url)
+        .json(&serde_json::json!({ "image_b64": B64.encode(&image_bytes) }));
+    if !state.config.ml_internal_token.is_empty() {
+        req = req.bearer_auth(&state.config.ml_internal_token);
+    }
+
+    let count_key = format!(
+        "aria:face_reg_count:{}:{}",
+        sess.user.role.as_str(),
+        sess.user.user_id
+    );
+
+    match req.send().await {
+        Ok(resp) if resp.status().is_success() => {
+            let mut count: i64 = 1;
+            if let Ok(mut conn) = state.valkey.get_multiplexed_async_connection().await {
+                if let Ok(next_count) = conn.incr::<_, _, i64>(&count_key, 1).await {
+                    count = next_count;
+                    let _: redis::RedisResult<bool> = conn.expire(&count_key, 600).await;
+                }
+                if count >= TRAIN_LIMIT {
+                    let _: redis::RedisResult<i64> = conn.del(&count_key).await;
+                }
+            }
+
+            if count >= TRAIN_LIMIT {
+                let redirect_to = match sess.user.role {
+                    UserRole::Student => "/homeStud",
+                    UserRole::Staff => "/homeStaff",
+                    UserRole::Admin => "/homeAdmin",
+                };
+                return Ok((
+                    StatusCode::OK,
+                    Json(serde_json::json!({
+                        "status": "success",
+                        "message": "Face Registered!",
+                        "count": count,
+                        "limit": TRAIN_LIMIT,
+                        "redirect": redirect_to
+                    })),
+                )
+                    .into_response());
+            }
+
+            Ok((
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "status": "processing",
+                    "message": format!("Capturing... {count}/{TRAIN_LIMIT}"),
+                    "count": count,
+                    "limit": TRAIN_LIMIT
+                })),
+            )
+                .into_response())
+        }
+        Ok(resp) if resp.status().is_client_error() => {
+            let current: i64 =
+                if let Ok(mut conn) = state.valkey.get_multiplexed_async_connection().await {
+                    conn.get(&count_key).await.unwrap_or(0)
+                } else {
+                    0
+                };
+            Ok((
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "status": "searching",
+                    "message": "No face detected",
+                    "count": current,
+                    "limit": TRAIN_LIMIT
+                })),
+            )
+                .into_response())
+        }
+        _ => Ok((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({
+                "status": "error",
+                "message": "Face ML service unavailable. Please use photo upload fallback."
+            })),
+        )
+            .into_response()),
+    }
 }
 
 pub async fn train_data_post(

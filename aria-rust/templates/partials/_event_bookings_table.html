@@ -1,71 +1,71 @@
-<div class="overflow-x-auto rounded-xl border border-slate-200 shadow-xs">
-  <table id="ebookTablePart" class="w-full text-left text-sm text-slate-700">
-    <thead class="bg-slate-50 text-xs uppercase font-bold text-slate-500 border-b border-slate-200">
+{% set rows = event_bookings|default(ebookings)|default(eventbookings)|default([]) %}
+{% set all_rooms = rooms|default(roomlist)|default([]) %}
+<div class="overflow-x-auto rounded-xl border border-[#dce4ef]">
+  <table id="ebookTablePart" class="w-full text-left text-sm text-[#172033]">
+    <thead class="sticky top-0 bg-[#f4f7fb] text-[11px] uppercase tracking-wider font-bold text-[#4c5a73] border-b border-[#dce4ef]">
       <tr>
-        <th class="px-5 py-3.5">ID</th>
-        <th class="px-5 py-3.5">User</th>
-        <th class="px-5 py-3.5">Hall</th>
-        <th class="px-5 py-3.5">Schedule</th>
-        <th class="px-5 py-3.5">Status</th>
-        <th class="px-5 py-3.5 text-right">Action</th>
+        <th class="px-4 py-3">ID</th>
+        <th class="px-4 py-3">Event Hall</th>
+        <th class="px-4 py-3">Schedule</th>
+        <th class="px-4 py-3">Purpose</th>
+        <th class="px-4 py-3">Status</th>
+        <th class="px-4 py-3 text-right">Action</th>
       </tr>
     </thead>
-    <tbody class="divide-y divide-slate-100 bg-white font-normal">
-      {% if not eventbookings %}
+    <tbody class="divide-y divide-[#eef3fb] bg-white">
+      {% if not rows %}
       <tr>
-        <td colspan="6" class="px-5 py-8 text-center text-slate-400 text-sm font-medium">
+        <td colspan="6" class="px-4 py-8 text-center text-[#4c5a73] text-xs font-medium">
           No event bookings found.
         </td>
       </tr>
       {% endif %}
-      {% for eb in eventbookings %}
-      <tr class="hover:bg-slate-50/70 transition">
-        <td class="px-5 py-4 font-mono font-semibold text-xs text-slate-500">#{{ eb.EBookID }}</td>
-        <td class="px-5 py-4">
-          {% if is_Student %}
-            {% for stud in student %}
-              {% if stud.StudID == eb.StudID %}
-              <div class="font-bold text-slate-900">{{ stud.StudName }}</div>
-              <div class="text-xs text-slate-400">{{ stud.StudID }}</div>
-              {% endif %}
-            {% endfor %}
-          {% else %}
-            {% for st in staff %}
-              {% if st.StaffID == eb.StaffID %}
-              <div class="font-bold text-slate-900">{{ st.StaffName }}</div>
-              <div class="text-xs text-slate-400">{{ st.StaffID }}</div>
-              {% endif %}
-            {% endfor %}
-          {% endif %}
-        </td>
-        <td class="px-5 py-4">
-          {% for r in roomlist %}
-            {% if r.RoomID == eb.RoomID %}
-            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-              {{ r.RoomName }}
-            </span>
+      {% for eb in rows %}
+      {% set ebid = eb.ebook_id|default(eb.EBookID) %}
+      {% set rid = eb.room_id|default(eb.RoomID) %}
+      {% set estart = eb.start|default(eb.Start) %}
+      {% set eend = eb.end|default(eb.End) %}
+      {% set estatus = eb.ebook_status|default(eb.EbookStatus)|default('Upcoming') %}
+      <tr class="hover:bg-[#f4f7fb]/70 transition-colors">
+        <td class="px-4 py-3.5 font-mono font-semibold text-xs text-[#4c5a73] tabular-nums whitespace-nowrap">#{{ ebid }}</td>
+        <td class="px-4 py-3.5 whitespace-nowrap">
+          {% set ns = namespace(found=false) %}
+          {% for r in all_rooms %}
+            {% if (r.room_id|default(r.RoomID)) == rid %}
+              {% set ns.found = true %}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                {{ r.room_name|default(r.RoomName) }}
+              </span>
             {% endif %}
           {% endfor %}
+          {% if not ns.found %}
+          <span class="text-xs font-semibold text-[#172033] tabular-nums">Hall #{{ rid }}</span>
+          {% endif %}
         </td>
-        <td class="px-5 py-4 whitespace-nowrap">
-          <div class="font-semibold text-slate-800 flex items-center gap-1.5 text-xs">
-            <i class="fa fa-calendar-o text-teal-600"></i> {{ eb.Start }}
-          </div>
+        <td class="px-4 py-3.5 whitespace-nowrap tabular-nums">
+          <div class="text-xs font-semibold text-[#172033]">{{ estart }}</div>
+          {% if eend %}<div class="text-[11px] text-[#4c5a73]">to {{ eend }}</div>{% endif %}
         </td>
-        <td class="px-5 py-4">
-          {% set dot_color = 'bg-emerald-500' if eb.EbookStatus == 'Completed' or eb.EbookStatus == 'Ongoing' else 'bg-rose-500' if eb.EbookStatus == 'Cancelled' else 'bg-amber-500' %}
-          {% set badge_color = 'bg-emerald-50 text-emerald-700 border-emerald-200' if eb.EbookStatus == 'Completed' or eb.EbookStatus == 'Ongoing' else 'bg-rose-50 text-rose-700 border-rose-200' if eb.EbookStatus == 'Cancelled' else 'bg-amber-50 text-amber-700 border-amber-200' %}
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border {{ badge_color }}">
-            <span class="w-1.5 h-1.5 rounded-full {{ dot_color }}"></span> {{ eb.EbookStatus }}
+        <td class="px-4 py-3.5 max-w-[180px] truncate text-xs text-[#4c5a73]">
+          {{ eb.purpose|default(eb.Purpose)|default('—') }}
+        </td>
+        <td class="px-4 py-3.5 whitespace-nowrap">
+          {% set dot_color = 'bg-emerald-500' if estatus == 'Completed' or estatus == 'Ongoing' else 'bg-rose-500' if estatus == 'Cancelled' else 'bg-amber-500' %}
+          {% set badge_color = 'bg-emerald-50 text-emerald-700 border-emerald-200' if estatus == 'Completed' or estatus == 'Ongoing' else 'bg-rose-50 text-rose-700 border-rose-200' if estatus == 'Cancelled' else 'bg-amber-50 text-amber-800 border-amber-200' %}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap {{ badge_color }}">
+            <span class="w-1.5 h-1.5 rounded-full {{ dot_color }}"></span> {{ estatus }}
           </span>
         </td>
-        <td class="px-5 py-4 text-right">
-          {% if eb.EbookStatus != "Cancelled" and eb.EbookStatus != "Completed" %}
-          <button class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200"
-                  hx-post="/cancel-booking/event/{{ eb.EBookID }}"
+        <td class="px-4 py-3.5 text-right whitespace-nowrap">
+          {% if estatus != "Cancelled" and estatus != "Completed" %}
+          <button type="button"
+                  aria-label="Cancel event booking #{{ ebid }}"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200"
+                  hx-post="/cancel-booking/event/{{ ebid }}"
+                  hx-headers='{"X-CSRF-Token": "{{ csrf_token() }}"}'
                   hx-confirm="Are you sure you want to cancel this event booking?"
                   hx-target="#event-bookings-container">
-            <i class="fa fa-times"></i> Cancel
+            <i class="fa fa-times" aria-hidden="true"></i> Cancel
           </button>
           {% else %}
           <span class="text-xs text-slate-300">—</span>

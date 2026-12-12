@@ -109,6 +109,7 @@ async fn ssr_post_mutation_routes_are_wired_and_require_auth_without_flask() {
         "/clearDemoLogs",
         "/deleteDemoLog/1/",
         "/register_face_upload",
+        "/process_scanner_frame",
         "/train_data",
     ] {
         let resp = app

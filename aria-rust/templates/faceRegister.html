@@ -1,186 +1,200 @@
 {% extends "base.html" %}
-
-{% block title %}Biometric Face Registration — ARIA{% endblock %}
+{% block title %}Face Biometric Registration — ARIA{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto py-6 space-y-6" x-data="{ mode: 'select', previewSrc: '', fileName: '' }">
+<div class="space-y-6" x-data="{ mode: 'scanner', previewSrc: '', fileName: '', errorMsg: '' }">
 
-  <!-- Header Card -->
-  <div class="aria-card p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-white to-blue-50/40">
+  <!-- Flat Stitch Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 mb-2">
-        <i class="fa fa-shield"></i>
-        <span>Biometric Security</span>
-      </div>
-      <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Face Registration</h1>
-      <p class="text-xs text-slate-500 mt-0.5">Secure biometric enrollment for frictionless campus door access.</p>
+      <h1 class="font-display text-2xl sm:text-[28px] font-bold text-[#172033] tracking-tight">
+        Face Biometric Registration
+      </h1>
+      <p class="text-sm text-[#4c5a73] mt-0.5">
+        Enroll your FaceNet biometric profile for contactless campus room entry
+      </p>
     </div>
-
-    <a href="{{ '/homeStud' if user and user.is_student else '/homeStaff' if user and user.is_staff else '/' }}"
-       class="aria-btn-secondary flex items-center gap-2 text-xs">
-      <i class="fa fa-arrow-left"></i>
-      <span>Dashboard</span>
-    </a>
+    <div class="inline-flex items-center rounded-lg border border-[#dce4ef] bg-white p-1 shadow-2xs self-start sm:self-auto">
+      <button type="button"
+              @click="mode = 'scanner'; errorMsg = ''"
+              :class="mode === 'scanner' ? 'bg-[#0d4f8c] text-white shadow-xs' : 'text-[#4c5a73] hover:text-[#172033]'"
+              class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors">
+        <i class="fa fa-video-camera mr-1.5" aria-hidden="true"></i> Live Scanner
+      </button>
+      <button type="button"
+              @click="mode = 'upload'; stopScanner(); errorMsg = ''"
+              :class="mode === 'upload' ? 'bg-[#0d4f8c] text-white shadow-xs' : 'text-[#4c5a73] hover:text-[#172033]'"
+              class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors">
+        <i class="fa fa-upload mr-1.5" aria-hidden="true"></i> Photo Upload
+      </button>
+    </div>
   </div>
 
-  <!-- Method Selection View -->
-  <div x-show="mode === 'select'" x-transition class="space-y-6">
-    <div class="text-center max-w-md mx-auto space-y-1">
-      <h2 class="text-xl font-bold text-slate-900">Choose Enrollment Method</h2>
-      <p class="text-xs text-slate-500">Select how you want to provide your biometric enrollment data.</p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <!-- Option 1: Live Scanner (temporarily disabled until /process_scanner_frame is wired in aria-rust) -->
-      <div class="aria-card p-8 text-center opacity-60 cursor-not-allowed">
-        <div class="w-20 h-20 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-5 text-2xl shadow-xs">
-          <i class="fa fa-camera"></i>
+  <!-- 3-Step Enrollment Progress Bar -->
+  <div class="bg-white rounded-xl border border-[#dce4ef] p-4 shadow-2xs">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+      <div class="flex items-center gap-3 p-2.5 rounded-lg bg-[#eef3fb] border border-[#dce4ef]">
+        <span class="w-6 h-6 rounded-full bg-[#0d4f8c] text-white flex items-center justify-center font-bold shrink-0 tabular-nums">1</span>
+        <div>
+          <div class="font-bold text-[#172033]">Position Face</div>
+          <div class="text-[11px] text-[#4c5a73]">Good lighting, center in frame</div>
         </div>
-        <h3 class="text-lg font-bold text-slate-700">Live Camera Scanner</h3>
-        <p class="text-xs text-slate-500 mt-2 mb-6 leading-relaxed">
-          Temporarily unavailable during backend migration. Please use Gallery Photo Upload.
-        </p>
-        <button type="button" disabled class="aria-btn-secondary w-full py-2.5 text-xs cursor-not-allowed">
-          Unavailable — Use Photo Upload
-        </button>
       </div>
-
-      <!-- Option 2: Gallery Upload -->
-      <div @click="mode = 'upload'"
-           class="aria-card p-8 text-center cursor-pointer hover:border-teal-500 hover:shadow-lg transition group">
-        <div class="w-20 h-20 rounded-3xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-5 text-2xl group-hover:scale-105 transition shadow-xs">
-          <i class="fa fa-upload"></i>
+      <div class="flex items-center gap-3 p-2.5 rounded-lg bg-[#f4f7fb] border border-[#dce4ef]">
+        <span class="w-6 h-6 rounded-full bg-[#1f9d8b] text-white flex items-center justify-center font-bold shrink-0 tabular-nums">2</span>
+        <div>
+          <div class="font-bold text-[#172033]">Capture 9 Samples</div>
+          <div class="text-[11px] text-[#4c5a73]">Automatic multi-angle frames</div>
         </div>
-        <h3 class="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">Gallery Photo Upload</h3>
-        <p class="text-xs text-slate-500 mt-2 mb-6 leading-relaxed">
-          Upload a high-resolution portrait from your device. Ensure good lighting and a clear frontal view of your face.
-        </p>
-        <button type="button" class="aria-btn-secondary w-full py-2.5 text-xs text-teal-700 border-teal-200 hover:bg-teal-50">
-          Upload Photo
-        </button>
+      </div>
+      <div class="flex items-center gap-3 p-2.5 rounded-lg bg-[#f4f7fb] border border-[#dce4ef]">
+        <span class="w-6 h-6 rounded-full bg-slate-300 text-[#172033] flex items-center justify-center font-bold shrink-0 tabular-nums">3</span>
+        <div>
+          <div class="font-bold text-[#172033]">Kiosk Ready</div>
+          <div class="text-[11px] text-[#4c5a73]">Encrypted FaceNet embedding</div>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Live Scanner View -->
-  <div x-show="mode === 'scanner'" x-transition class="max-w-xl mx-auto" style="display: none;">
-    <div class="aria-card p-6 md:p-8 text-center space-y-6">
-      <div>
-        <span id="scanner-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 mb-2">
-          <i class="fa fa-video-camera"></i>
-          <span>Requesting camera access...</span>
-        </span>
-        <h2 class="text-xl font-bold text-slate-900">Please Look Directly at the Camera</h2>
-        <p class="text-xs text-slate-500 mt-1">Keep your face centered. Enrollment frames will capture automatically.</p>
-      </div>
+  <!-- Error / Fallback Banner -->
+  <div x-show="errorMsg" x-cloak
+       class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 text-xs font-medium">
+      <i class="fa fa-exclamation-triangle text-rose-600 text-sm shrink-0" aria-hidden="true"></i>
+      <span x-text="errorMsg"></span>
+    </div>
+    <button type="button"
+            @click="mode = 'upload'; stopScanner(); errorMsg = ''"
+            class="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100 transition whitespace-nowrap">
+      Switch to Photo Upload
+    </button>
+  </div>
 
-      <!-- Video Viewport -->
-      <div class="relative w-full max-w-md mx-auto aspect-4/3 rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-800 shadow-xl">
-        <video id="scanner-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
-        <canvas id="scanner-canvas" class="hidden" width="480" height="360"></canvas>
+  <!-- Main 2-Column Layout (Matches Stitch Face Biometric Registration) -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 
-        <!-- Progress Overlay -->
-        <div class="absolute bottom-0 inset-x-0 p-3 bg-slate-950/70 backdrop-blur-xs text-white text-xs flex items-center justify-between">
-          <div class="flex items-center gap-2 font-medium">
-            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-            <span>LIVE FEED</span>
+    <!-- Left Column: Live Camera Preview OR Photo Upload -->
+    <div class="xl:col-span-8">
+      <!-- Live Scanner Card -->
+      <section x-show="mode === 'scanner'" class="bg-white rounded-xl border border-[#dce4ef] p-6 shadow-2xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#dce4ef]">
+          <div>
+            <h2 class="font-display text-base font-bold text-[#172033]">Live Camera Preview</h2>
+            <p class="text-xs text-[#4c5a73]">Look directly at the camera and slowly turn slightly left and right</p>
           </div>
-          <div class="font-mono font-bold" id="capture-progress">0 / 9</div>
+          <span id="scanner-status-badge"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eef3fb] text-[#0d4f8c] border border-[#dce4ef] whitespace-nowrap">
+            <i class="fa fa-video-camera" aria-hidden="true"></i> Ready to Start
+          </span>
         </div>
 
-        <!-- Success Overlay -->
-        <div id="scanner-overlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-xs flex flex-col items-center justify-center text-white hidden">
-          <div class="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl mb-3">
-            <i class="fa fa-check"></i>
+        <!-- Video Viewport -->
+        <div class="relative rounded-2xl overflow-hidden bg-[#121b2e] aspect-video max-w-xl mx-auto border border-[#dce4ef] flex items-center justify-center">
+          <video id="scanner-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <canvas id="scanner-canvas" width="640" height="480" class="hidden"></canvas>
+          <!-- Alignment Guide Oval -->
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div class="w-48 h-60 rounded-full border-2 border-dashed border-[#6ad9c5]/80 shadow-inner"></div>
           </div>
-          <h3 class="text-lg font-bold">Biometrics Enrolled!</h3>
-          <p class="text-xs text-slate-300 mt-1">Redirecting to your dashboard...</p>
-        </div>
-      </div>
-
-      <div class="pt-2 border-t border-slate-100 flex justify-center">
-        <button type="button"
-                @click="stopScanner(); mode = 'select'"
-                class="aria-btn-secondary flex items-center gap-2 text-xs">
-          <i class="fa fa-arrow-left"></i>
-          <span>Change Method</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Photo Upload View -->
-  <div x-show="mode === 'upload'" x-transition class="max-w-xl mx-auto" style="display: none;">
-    <div class="aria-card p-6 md:p-8 space-y-6">
-      <div class="text-center">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 mb-2">
-          <i class="fa fa-image"></i>
-          <span>Portrait Upload</span>
-        </span>
-        <h2 class="text-xl font-bold text-slate-900">Upload Your Portrait</h2>
-        <p class="text-xs text-slate-500 mt-1">Select a clear, well-lit photo where your face is unobscured.</p>
-      </div>
-
-      <form action="{{ url_for('facenet.register_face_upload') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-        <!-- Dropzone -->
-        <div @click="$refs.fileInput.click()"
-             class="border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-2xl p-8 text-center cursor-pointer bg-slate-50/60 hover:bg-teal-50/30 transition">
-          <input type="file"
-                 name="face_image"
-                 x-ref="fileInput"
-                 class="hidden"
-                 accept="image/*"
-                 @change="
-                   if ($event.target.files && $event.target.files[0]) {
-                     fileName = $event.target.files[0].name;
-                     const reader = new FileReader();
-                     reader.onload = (e) => { previewSrc = e.target.result; };
-                     reader.readAsDataURL($event.target.files[0]);
-                   }
-                 ">
-
-          <template x-if="!previewSrc">
-            <div class="space-y-2">
-              <div class="w-14 h-14 rounded-2xl bg-white text-slate-400 flex items-center justify-center mx-auto text-xl shadow-xs">
-                <i class="fa fa-cloud-upload"></i>
-              </div>
-              <p class="text-sm font-bold text-slate-800">Click to select photo</p>
-              <p class="text-xs text-slate-400">PNG, JPG, or JPEG (Max 10MB)</p>
-            </div>
-          </template>
-
-          <template x-if="previewSrc">
-            <div class="space-y-3">
-              <img :src="previewSrc" alt="Preview" class="max-h-56 mx-auto rounded-xl shadow-md object-cover border border-slate-200">
-              <p class="text-xs font-semibold text-teal-700 truncate max-w-xs mx-auto" x-text="fileName"></p>
-              <span class="inline-block text-[11px] text-slate-400 underline">Click to change photo</span>
-            </div>
-          </template>
+          <!-- Success Overlay -->
+          <div id="scanner-overlay" class="hidden absolute inset-0 bg-emerald-950/85 flex flex-col items-center justify-center text-white p-6 text-center">
+            <i class="fa fa-check-circle text-5xl text-emerald-400 mb-3" aria-hidden="true"></i>
+            <div class="font-display text-xl font-bold">Face Registered!</div>
+            <p class="text-xs text-emerald-100 mt-1">Redirecting to your dashboard...</p>
+          </div>
         </div>
 
-        <div class="space-y-2.5">
-          <button type="submit"
-                  class="aria-btn-primary w-full py-3 flex items-center justify-center gap-2 font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-                  :disabled="!previewSrc">
-            <i class="fa fa-check-circle"></i>
-            <span>Complete Biometric Enrollment</span>
+        <!-- Guidance Pills -->
+        <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-[#4c5a73]">
+          <span class="px-2.5 py-1 rounded-full bg-[#f4f7fb] border border-[#dce4ef]"><i class="fa fa-sun-o text-[#d97706] mr-1"></i> Even lighting</span>
+          <span class="px-2.5 py-1 rounded-full bg-[#f4f7fb] border border-[#dce4ef]"><i class="fa fa-eye text-[#0d4f8c] mr-1"></i> Remove sunglasses</span>
+          <span class="px-2.5 py-1 rounded-full bg-[#f4f7fb] border border-[#dce4ef]"><i class="fa fa-user text-[#1f9d8b] mr-1"></i> Face centered</span>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button type="button"
+                  onclick="startScannerMode()"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-[#0d4f8c] hover:bg-[#08335a] shadow-xs transition-colors">
+            <i class="fa fa-play" aria-hidden="true"></i>
+            <span>Start Camera Capture</span>
           </button>
           <button type="button"
-                  @click="mode = 'select'; previewSrc = ''; fileName = ''"
-                  class="w-full py-2.5 text-xs font-semibold text-slate-500 hover:text-slate-700 transition">
-            Cancel
+                  onclick="stopScanner()"
+                  class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-[#4c5a73] bg-[#f4f7fb] hover:bg-[#eef3fb] border border-[#dce4ef] transition-colors">
+            <i class="fa fa-stop" aria-hidden="true"></i>
+            <span>Stop</span>
           </button>
         </div>
-      </form>
+      </section>
 
-      <div class="pt-4 border-t border-slate-100 text-center">
-        <p class="text-[11px] text-slate-400">
-          <i class="fa fa-lock me-1"></i> Biometric embeddings are encrypted and stored solely for campus access authentication.
+      <!-- Photo Upload Fallback Card -->
+      <section x-show="mode === 'upload'" x-cloak class="bg-white rounded-xl border border-[#dce4ef] p-6 shadow-2xs space-y-5">
+        <div class="pb-4 border-b border-[#dce4ef]">
+          <h2 class="font-display text-base font-bold text-[#172033]">Upload Clear Portrait Photo</h2>
+          <p class="text-xs text-[#4c5a73]">Fallback option when a webcam is unavailable or restricted</p>
+        </div>
+
+        <form action="{{ url_for('facenet.register_face_upload') }}" method="POST" enctype="multipart/form-data" hx-boost="false" class="space-y-5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <label class="block border-2 border-dashed border-[#dce4ef] hover:border-[#0d4f8c] rounded-2xl p-8 text-center cursor-pointer bg-[#f4f7fb] transition-colors">
+            <input type="file" name="face_image" accept="image/jpeg,image/png" required class="hidden"
+                   @change="const f = $event.target.files[0]; if (f) { fileName = f.name; previewSrc = URL.createObjectURL(f); }">
+            <template x-if="!previewSrc">
+              <div>
+                <div class="w-12 h-12 rounded-xl bg-white border border-[#dce4ef] text-[#0d4f8c] flex items-center justify-center mx-auto mb-3 text-xl">
+                  <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+                </div>
+                <p class="text-sm font-semibold text-[#172033]">Click to select a portrait photo</p>
+                <p class="text-xs text-[#4c5a73] mt-1">JPEG or PNG, front-facing, well-lit</p>
+              </div>
+            </template>
+            <template x-if="previewSrc">
+              <div class="space-y-3">
+                <img :src="previewSrc" alt="Selected face preview" class="w-40 h-40 object-cover rounded-2xl mx-auto border border-[#dce4ef] shadow-xs">
+                <p class="text-xs font-semibold text-[#0d4f8c]" x-text="fileName"></p>
+              </div>
+            </template>
+          </label>
+
+          <button type="submit"
+                  class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-semibold text-white bg-[#0d4f8c] hover:bg-[#08335a] shadow-xs transition-colors">
+            <i class="fa fa-check-circle" aria-hidden="true"></i>
+            <span>Submit Face Photo</span>
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Right Rail: Captured Face Samples + Privacy & Data Protection -->
+    <aside class="xl:col-span-4 space-y-6">
+      <div class="bg-white rounded-xl border border-[#dce4ef] p-5 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-[#dce4ef]">
+          <h2 class="font-display text-base font-bold text-[#172033]">Captured Face Samples</h2>
+          <span id="capture-progress" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#eef3fb] text-[#0d4f8c] tabular-nums">0 / 9</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-[#eef3fb] overflow-hidden">
+          <div id="capture-progress-bar" class="h-full bg-[#1f9d8b] transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p class="text-xs text-[#4c5a73] leading-relaxed">
+          Nine distinct frames are captured and converted into FaceNet vectors so campus room kiosks recognize you reliably under varying lighting.
         </p>
       </div>
-    </div>
+
+      <div class="bg-white rounded-xl border border-[#dce4ef] p-5 shadow-2xs space-y-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-teal-50 text-[#1f9d8b] flex items-center justify-center text-sm shrink-0">
+            <i class="fa fa-lock" aria-hidden="true"></i>
+          </div>
+          <h3 class="font-display text-sm font-bold text-[#172033]">Privacy &amp; Data Protection</h3>
+        </div>
+        <p class="text-xs text-[#4c5a73] leading-relaxed">
+          Biometric embeddings are stored strictly for automated campus room authentication and can be revoked or re-enrolled at any time through administration.
+        </p>
+      </div>
+    </aside>
   </div>
 </div>
 
@@ -193,24 +207,19 @@
     try {
       const video = document.getElementById('scanner-video');
       videoStream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: 'user',
-          width: { ideal: 640 },
-          height: { ideal: 480 }
-        }
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
       });
       video.srcObject = videoStream;
 
       const badge = document.getElementById('scanner-status-badge');
-      if (badge) badge.innerHTML = '<i class="fa fa-video-camera me-1"></i> Camera Active';
+      if (badge) badge.innerHTML = '<i class="fa fa-video-camera mr-1"></i> Camera Active';
 
       startCapture();
     } catch (err) {
       console.error("Camera access error:", err);
-      if (window.showToast) {
-        window.showToast('error', 'Camera access denied or unavailable.');
-      } else {
-        alert('Could not access camera. Please allow camera permissions.');
+      const root = document.querySelector('[x-data]');
+      if (root && root._x_dataStack) {
+        root._x_dataStack[0].errorMsg = 'Camera access denied or unavailable. You can switch to Photo Upload instead.';
       }
     }
   }
@@ -233,6 +242,7 @@
     const canvas = document.getElementById('scanner-canvas');
     const context = canvas.getContext('2d');
     const progressDisplay = document.getElementById('capture-progress');
+    const progressBar = document.getElementById('capture-progress-bar');
     const statusBadge = document.getElementById('scanner-status-badge');
 
     captureInterval = setInterval(async () => {
@@ -255,10 +265,12 @@
         const result = await response.json();
 
         if (result.status === 'processing' || result.status === 'success') {
+          const pct = Math.min(100, Math.round((result.count / result.limit) * 100));
           if (progressDisplay) progressDisplay.textContent = `${result.count} / ${result.limit}`;
+          if (progressBar) progressBar.style.width = `${pct}%`;
           if (statusBadge) {
-            statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 mb-2';
-            statusBadge.innerHTML = '<i class="fa fa-check me-1"></i> Capturing Face...';
+            statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+            statusBadge.innerHTML = '<i class="fa fa-check mr-1"></i> Capturing Face...';
           }
 
           if (result.status === 'success') {
@@ -267,12 +279,18 @@
             if (overlay) overlay.classList.remove('hidden');
             setTimeout(() => {
               window.location.href = result.redirect;
-            }, 1800);
+            }, 1500);
           }
         } else if (result.status === 'searching') {
           if (statusBadge) {
-            statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 mb-2';
-            statusBadge.innerHTML = '<i class="fa fa-search me-1"></i> Aligning Face...';
+            statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#eef3fb] text-[#0d4f8c] border border-[#dce4ef] whitespace-nowrap';
+            statusBadge.innerHTML = '<i class="fa fa-search mr-1"></i> Aligning Face...';
+          }
+        } else if (result.status === 'error') {
+          stopScanner();
+          const root = document.querySelector('[x-data]');
+          if (root && root._x_dataStack) {
+            root._x_dataStack[0].errorMsg = result.message || 'Face scanner unavailable.';
           }
         }
       } catch (err) {

@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-50">
+<html lang="en" class="h-full bg-[#f4f7fb]">
 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>{% block title %}ARIA{% endblock %}</title>
+  <title>{% block title %}ARIA — Campus Access{% endblock %}</title>
 
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
   {% block head_assets %}
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" integrity="sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN" crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -23,88 +23,94 @@
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
-    h1, h2, h3 {
+    h1, h2, h3, .font-display {
       font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     [x-cloak] { display: none !important; }
   </style>
 </head>
 
-<body class="min-h-full flex flex-col text-slate-800 bg-slate-50 antialiased" x-data="{ mobileMenuOpen: false }">
+<body class="min-h-full flex flex-col bg-[#f4f7fb] text-[#172033] antialiased" x-data="{ mobileMenuOpen: false }">
   <!-- Accessibility Skip Link -->
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-blue-900 focus:font-semibold focus:rounded-md focus:shadow-lg focus:ring-2 focus:ring-blue-600">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-[#0d4f8c] focus:font-semibold focus:rounded-md focus:shadow-lg focus:ring-2 focus:ring-[#0d4f8c]">
     Skip to Content
   </a>
 
   {% block top_nav %}
-  <header class="sticky top-0 z-40 bg-gradient-to-r from-[#0d4f8c] via-[#0a3e6f] to-[#09395f] shadow-md border-b border-blue-900/50">
+  {% set home_href = '/homeStud' if user.is_authenticated and user.is_student else '/homeStaff' if user.is_authenticated and user.is_staff else '/homeAdmin' if user.is_authenticated and user.is_admin else '/' %}
+  <header class="sticky top-0 z-40 w-full bg-white border-b border-[#dce4ef] shadow-2xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16">
-        
-        <!-- Brand Logo -->
-        <div class="flex items-center gap-6">
-          <a href="{{ '/homeStud' if user.is_authenticated and user.is_student else '/homeStaff' if user.is_authenticated and user.is_staff else '/homeAdmin' if user.is_authenticated and user.is_admin else '/' }}"
-             class="flex items-center transition-opacity hover:opacity-90">
-            <img src="{{ url_for('static', filename='aria-logo.svg') }}" alt="ARIA" class="h-8 w-auto">
+      <div class="flex items-center justify-between h-16 gap-4">
+
+        <!-- Brand Mark -->
+        <div class="flex items-center gap-6 min-w-0">
+          <a href="{{ home_href }}" class="flex items-center gap-2.5 shrink-0 group">
+            <div class="w-9 h-9 rounded-xl bg-[#0d4f8c] text-white flex items-center justify-center shadow-xs group-hover:bg-[#08335a] transition-colors">
+              <i class="fa fa-shield text-base" aria-hidden="true"></i>
+            </div>
+            <div class="leading-tight">
+              <div class="font-display font-bold text-base text-[#172033] tracking-tight">ARIA</div>
+              <div class="text-[11px] font-medium text-[#4c5a73]">Campus Access</div>
+            </div>
           </a>
 
           <!-- Desktop Navigation Links -->
           <nav class="hidden md:flex items-center gap-1" aria-label="Primary Desktop Navigation">
             {% if user.is_authenticated %}
-              {% if user.is_student %}
-                <a href="/homeStud" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-home mr-1.5 opacity-75"></i> Home
-                </a>
-                <a href="/MyBookings" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-calendar mr-1.5 opacity-75"></i> My Bookings
-                </a>
-                <a href="/feedback" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-comment mr-1.5 opacity-75"></i> Feedback
-                </a>
-              {% elif user.is_staff %}
-                <a href="/homeStaff" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-home mr-1.5 opacity-75"></i> Home
-                </a>
-                <a href="/MyBookings" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-calendar mr-1.5 opacity-75"></i> My Bookings
-                </a>
-                <a href="/feedback" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-comment mr-1.5 opacity-75"></i> Feedback
-                </a>
+              {% if user.is_student or user.is_staff %}
+                {% set nav_items = [
+                  (home_href, 'fa-th-large', 'Dashboard'),
+                  ('/MyBookings', 'fa-calendar-check-o', 'My Bookings'),
+                  ('/checkin/qr', 'fa-qrcode', 'QR Check-in'),
+                  ('/feedback', 'fa-comment-o', 'Feedback'),
+                  ('/demo', 'fa-camera', 'Demo'),
+                ] %}
               {% else %}
-                <a href="/homeAdmin" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-tachometer mr-1.5 opacity-75"></i> Dashboard
-                </a>
-                <a href="/ManageRooms" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                  <i class="fa fa-building mr-1.5 opacity-75"></i> Rooms
-                </a>
+                {% set nav_items = [
+                  ('/homeAdmin', 'fa-th-large', 'Command Center'),
+                  ('/ManageRooms', 'fa-building-o', 'Manage Rooms'),
+                  ('/demo', 'fa-camera', 'Demo'),
+                ] %}
               {% endif %}
-              <a href="/demo" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                <i class="fa fa-camera mr-1.5 opacity-75"></i> Face Demo
-              </a>
             {% else %}
-              <a href="/" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                Home
-              </a>
-              <a href="/demo" class="px-3 py-2 text-sm font-medium rounded-lg text-white/85 hover:text-white hover:bg-white/10 transition-colors">
-                Face Demo
-              </a>
+              {% set nav_items = [
+                ('/', 'fa-th-large', 'Live Rooms'),
+                ('/checkin/qr', 'fa-qrcode', 'QR Check-in'),
+                ('/demo', 'fa-camera', 'Demo'),
+              ] %}
             {% endif %}
+
+            {% for href, icon, label in nav_items %}
+              {% set is_active = (current_path == href) %}
+              <a href="{{ href }}"
+                 class="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap {{ 'bg-[#eef3fb] text-[#0d4f8c] font-semibold' if is_active else 'text-[#4c5a73] hover:text-[#172033] hover:bg-[#f4f7fb]' }}">
+                <i class="fa {{ icon }} text-xs {{ 'text-[#0d4f8c]' if is_active else 'text-slate-400' }}" aria-hidden="true"></i>
+                <span>{{ label }}</span>
+              </a>
+            {% endfor %}
           </nav>
         </div>
 
         <!-- Desktop Right Actions / User Menu -->
-        <div class="hidden md:flex items-center gap-3">
+        <div class="hidden md:flex items-center gap-2.5 shrink-0">
           {% if user.is_authenticated %}
+            {% set display_name = user.StudName if user.is_student and user.StudName else user.StaffName if user.is_staff and user.StaffName else user.name if user.name else 'Administrator' %}
+            {% set first_name = (display_name | split(' '))[0] if display_name else 'User' %}
+            {% set role_label = 'Student' if user.is_student else 'Staff' if user.is_staff else 'Admin' %}
+            {% set user_id_label = user.StudID if user.is_student else user.StaffID if user.is_staff else 'Admin Access' %}
             <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
-              <button @click="open = !open" type="button" class="flex items-center gap-2.5 px-3 py-1.5 rounded-full text-sm font-medium text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/50 transition-colors" id="user-menu-button" aria-expanded="false" aria-haspopup="true">
-                <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-inner">
-                  {{ user.StudName[0] if user.is_student else user.StaffName[0] if user.is_staff else 'A' }}
+              <button @click="open = !open"
+                      type="button"
+                      class="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-full border border-[#dce4ef] bg-[#f4f7fb] hover:bg-[#eef3fb] text-sm font-medium text-[#172033] focus:outline-none focus:ring-2 focus:ring-[#0d4f8c] transition-colors"
+                      id="user-menu-button"
+                      :aria-expanded="open.toString()"
+                      aria-haspopup="true">
+                <div class="w-7 h-7 rounded-full bg-[#0d4f8c] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                  {{ display_name[0]|upper }}
                 </div>
-                <span class="font-medium text-white/95">
-                  {{ (user.StudName | split(' '))[0] if user.is_student else (user.StaffName | split(' '))[0] if user.is_staff else 'Administrator' }}
-                </span>
-                <i class="fa fa-chevron-down text-xs text-white/70 transition-transform duration-200" :class="{ 'rotate-180': open }"></i>
+                <span class="font-semibold text-xs text-[#172033] whitespace-nowrap">{{ first_name }}</span>
+                <span class="text-xs text-[#4c5a73] hidden lg:inline whitespace-nowrap">&bull; {{ role_label }}</span>
+                <i class="fa fa-chevron-down text-[10px] text-[#4c5a73] transition-transform duration-200" :class="{ 'rotate-180': open }" aria-hidden="true"></i>
               </button>
 
               <!-- Dropdown Panel -->
@@ -116,51 +122,55 @@
                    x-transition:leave="transition ease-in duration-100"
                    x-transition:leave-start="transform opacity-100 scale-100"
                    x-transition:leave-end="transform opacity-0 scale-95"
-                   class="absolute right-0 mt-2 w-56 rounded-xl bg-white shadow-xl ring-1 ring-black/5 divide-y divide-slate-100 py-1 z-50 focus:outline-none"
+                   class="absolute right-0 mt-2 w-60 rounded-xl bg-white shadow-lg border border-[#dce4ef] divide-y divide-[#eef3fb] py-1 z-50 focus:outline-none"
                    role="menu">
-                <div class="px-4 py-3 bg-slate-50 rounded-t-xl">
-                  <p class="text-xs text-slate-500">Signed in as</p>
-                  <p class="text-sm font-semibold text-slate-900 truncate">
-                    {{ user.StudName if user.is_student else user.StaffName if user.is_staff else 'Administrator' }}
-                  </p>
-                  <p class="text-xs font-mono text-blue-700 font-medium mt-0.5">
-                    {{ user.StudID if user.is_student else user.StaffID if user.is_staff else 'Admin Access' }}
-                  </p>
+                <div class="px-4 py-3 bg-[#f4f7fb]/60 rounded-t-xl">
+                  <p class="text-[11px] font-medium text-[#4c5a73]">Signed in as</p>
+                  <p class="text-sm font-bold text-[#172033] truncate">{{ display_name }}</p>
+                  <p class="text-xs font-mono text-[#0d4f8c] font-semibold mt-0.5 tabular-nums">{{ user_id_label }}</p>
                 </div>
 
                 <div class="py-1">
-                  <a href="/profile" class="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-700 transition-colors" role="menuitem">
-                    <i class="fa fa-user w-4 text-slate-400"></i> My Profile
+                  <a href="/profile" class="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#172033] hover:bg-[#eef3fb] hover:text-[#0d4f8c] transition-colors" role="menuitem">
+                    <i class="fa fa-user-o w-4 text-slate-400" aria-hidden="true"></i> Profile &amp; ID
                   </a>
-                  <a href="/settings" class="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-700 transition-colors" role="menuitem">
-                    <i class="fa fa-cog w-4 text-slate-400"></i> Settings
+                  {% if user.is_student or user.is_staff %}
+                  <a href="/register_face" class="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#172033] hover:bg-[#eef3fb] hover:text-[#0d4f8c] transition-colors" role="menuitem">
+                    <i class="fa fa-user-circle-o w-4 text-slate-400" aria-hidden="true"></i> Biometric Settings
                   </a>
+                  {% endif %}
                 </div>
 
                 <div class="py-1">
                   <form method="POST" action="/logout" class="m-0">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors text-left" role="menuitem">
-                      <i class="fa fa-sign-out w-4 text-red-400"></i> Log out
+                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors text-left" role="menuitem">
+                      <i class="fa fa-sign-out w-4 text-rose-400" aria-hidden="true"></i> Sign Out
                     </button>
                   </form>
                 </div>
               </div>
             </div>
           {% else %}
-            <a href="/login" class="px-4 py-2 text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
-              Log in
+            <a href="/login"
+               class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#172033] bg-white hover:bg-[#f4f7fb] border border-[#dce4ef] rounded-lg transition-colors">
+              <i class="fa fa-sign-in text-[#0d4f8c]" aria-hidden="true"></i>
+              <span>Sign In</span>
             </a>
-            <a href="/RegisterSelect" class="inline-flex items-center px-4 py-2 text-sm font-semibold text-blue-900 bg-white hover:bg-blue-50 rounded-full shadow-sm transition-colors">
-              Register
+            <a href="/RegisterSelect"
+               class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0d4f8c] hover:bg-[#08335a] rounded-lg shadow-xs transition-colors">
+              <span>Register</span>
             </a>
           {% endif %}
         </div>
 
         <!-- Mobile Menu Button -->
         <div class="flex md:hidden">
-          <button @click="mobileMenuOpen = true" type="button" class="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/50" aria-label="Open primary menu">
-            <i class="fa fa-bars text-xl"></i>
+          <button @click="mobileMenuOpen = true"
+                  type="button"
+                  class="p-2 rounded-lg text-[#4c5a73] hover:text-[#172033] hover:bg-[#f4f7fb] focus:outline-none focus:ring-2 focus:ring-[#0d4f8c]"
+                  aria-label="Open primary menu">
+            <i class="fa fa-bars text-lg" aria-hidden="true"></i>
           </button>
         </div>
 
@@ -169,51 +179,53 @@
 
     <!-- Mobile Drawer Overlay & Panel -->
     <div x-show="mobileMenuOpen" x-cloak class="relative z-50 md:hidden" role="dialog" aria-modal="true">
-      <!-- Backdrop -->
       <div x-show="mobileMenuOpen"
-           x-transition:enter="transition-opacity ease-linear duration-300"
+           x-transition:enter="transition-opacity ease-linear duration-200"
            x-transition:enter-start="opacity-0"
            x-transition:enter-end="opacity-100"
-           x-transition:leave="transition-opacity ease-linear duration-300"
+           x-transition:leave="transition-opacity ease-linear duration-200"
            x-transition:leave-start="opacity-100"
            x-transition:leave-end="opacity-0"
-           class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+           class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
            @click="mobileMenuOpen = false"></div>
 
-      <!-- Drawer Content -->
       <div class="fixed inset-0 flex z-50">
         <div x-show="mobileMenuOpen"
-             x-transition:enter="transition ease-in-out duration-300 transform"
+             x-transition:enter="transition ease-in-out duration-200 transform"
              x-transition:enter-start="-translate-x-full"
              x-transition:enter-end="translate-x-0"
-             x-transition:leave="transition ease-in-out duration-300 transform"
+             x-transition:leave="transition ease-in-out duration-200 transform"
              x-transition:leave-start="translate-x-0"
              x-transition:leave-end="-translate-x-full"
-             class="relative max-w-xs w-full bg-white shadow-2xl flex flex-col justify-between overflow-y-auto">
-          
+             class="relative max-w-xs w-full bg-white border-r border-[#dce4ef] shadow-2xl flex flex-col justify-between overflow-y-auto">
+
           <div>
             <!-- Drawer Header -->
-            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
-              <div class="flex items-center gap-2">
-                <img src="{{ url_for('static', filename='aria-logo.svg') }}" alt="ARIA" class="h-6 w-auto">
-                <span class="font-bold text-slate-800 tracking-tight">ARIA Menu</span>
-              </div>
-              <button @click="mobileMenuOpen = false" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="Close menu">
-                <i class="fa fa-times text-lg"></i>
+            <div class="flex items-center justify-between px-5 h-16 border-b border-[#dce4ef]">
+              <a href="{{ home_href }}" class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-[#0d4f8c] text-white flex items-center justify-center shadow-xs">
+                  <i class="fa fa-shield text-sm" aria-hidden="true"></i>
+                </div>
+                <div class="leading-tight">
+                  <div class="font-display font-bold text-sm text-[#172033]">ARIA</div>
+                  <div class="text-[10px] font-medium text-[#4c5a73]">Campus Access</div>
+                </div>
+              </a>
+              <button @click="mobileMenuOpen = false" type="button" class="p-1.5 rounded-lg text-[#4c5a73] hover:bg-[#f4f7fb]" aria-label="Close menu">
+                <i class="fa fa-times text-base" aria-hidden="true"></i>
               </button>
             </div>
 
             <!-- User Info Badge (Mobile) -->
             {% if user.is_authenticated %}
-            <div class="p-4 mx-4 mt-4 rounded-xl bg-blue-50 border border-blue-100 flex items-center gap-3">
-              <div class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm">
-                {{ user.StudName[0] if user.is_student else user.StaffName[0] if user.is_staff else 'A' }}
+            {% set m_name = user.StudName if user.is_student and user.StudName else user.StaffName if user.is_staff and user.StaffName else user.name if user.name else 'Administrator' %}
+            <div class="p-3.5 mx-3 mt-3 rounded-xl bg-[#eef3fb] border border-[#dce4ef] flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-[#0d4f8c] text-white flex items-center justify-center font-bold text-sm shrink-0">
+                {{ m_name[0]|upper }}
               </div>
-              <div class="overflow-hidden">
-                <div class="text-sm font-bold text-slate-900 truncate">
-                  {{ user.StudName if user.is_student else user.StaffName if user.is_staff else 'Administrator' }}
-                </div>
-                <div class="text-xs font-mono text-blue-700 truncate">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[#172033] truncate">{{ m_name }}</div>
+                <div class="text-xs font-mono text-[#0d4f8c] truncate tabular-nums">
                   {{ user.StudID if user.is_student else user.StaffID if user.is_staff else 'Admin Access' }}
                 </div>
               </div>
@@ -221,66 +233,67 @@
             {% endif %}
 
             <!-- Mobile Nav Items -->
-            <div class="px-4 py-4 space-y-1">
+            <nav class="p-3 space-y-1" aria-label="Mobile Navigation">
               {% if user.is_authenticated %}
-                {% if user.is_student %}
-                  <a href="/homeStud" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-home w-5 text-slate-400"></i> Home
+                {% if user.is_student or user.is_staff %}
+                  <a href="{{ home_href }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium {{ 'bg-[#0d4f8c] text-white' if current_path == home_href else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+                    <i class="fa fa-th-large w-4 text-center" aria-hidden="true"></i> Dashboard
                   </a>
-                  <a href="/MyBookings" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-calendar w-5 text-slate-400"></i> My Bookings
+                  <a href="/MyBookings" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium {{ 'bg-[#0d4f8c] text-white' if current_path == '/MyBookings' else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+                    <i class="fa fa-calendar-check-o w-4 text-center" aria-hidden="true"></i> My Bookings
                   </a>
-                  <a href="/feedback" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-comment w-5 text-slate-400"></i> Feedback
+                  <a href="/checkin/qr" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium {{ 'bg-[#0d4f8c] text-white' if current_path == '/checkin/qr' else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+                    <i class="fa fa-qrcode w-4 text-center" aria-hidden="true"></i> QR Check-in
                   </a>
-                {% elif user.is_staff %}
-                  <a href="/homeStaff" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-home w-5 text-slate-400"></i> Home
+                  <a href="/feedback" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium {{ 'bg-[#0d4f8c] text-white' if current_path == '/feedback' else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+                    <i class="fa fa-comment-o w-4 text-center" aria-hidden="true"></i> Feedback
                   </a>
-                  <a href="/MyBookings" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-calendar w-5 text-slate-400"></i> My Bookings
-                  </a>
-                  <a href="/feedback" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-comment w-5 text-slate-400"></i> Feedback
+                  <a href="/register_face" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium {{ 'bg-[#0d4f8c] text-white' if current_path == '/register_face' else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+                    <i class="fa fa-user-circle-o w-4 text-center" aria-hidden="true"></i> Biometric Face
                   </a>
                 {% else %}
-                  <a href="/homeAdmin" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-tachometer w-5 text-slate-400"></i> Dashboard
+                  <a href="/homeAdmin" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]">
+                    <i class="fa fa-th-large w-4 text-center" aria-hidden="true"></i> Command Center
                   </a>
-                  <a href="/ManageRooms" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                    <i class="fa fa-building w-5 text-slate-400"></i> Manage Rooms
+                  <a href="/ManageRooms" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]">
+                    <i class="fa fa-building-o w-4 text-center" aria-hidden="true"></i> Manage Rooms
                   </a>
                 {% endif %}
-                <a href="/demo" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                  <i class="fa fa-camera w-5 text-slate-400"></i> Face Demo
+                <a href="/demo" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]">
+                  <i class="fa fa-camera w-4 text-center" aria-hidden="true"></i> Face Demo
                 </a>
-                <a href="/profile" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                  <i class="fa fa-user w-5 text-slate-400"></i> Profile
+                <a href="/profile" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]">
+                  <i class="fa fa-user-o w-4 text-center" aria-hidden="true"></i> Profile &amp; ID
                 </a>
               {% else %}
-                <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                  <i class="fa fa-home w-5 text-slate-400"></i> Home
+                <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium {{ 'bg-[#0d4f8c] text-white' if current_path == '/' else 'text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]' }}">
+                  <i class="fa fa-th-large w-4 text-center" aria-hidden="true"></i> Live Rooms
                 </a>
-                <a href="/demo" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                  <i class="fa fa-camera w-5 text-slate-400"></i> Face Demo
+                <a href="/checkin/qr" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]">
+                  <i class="fa fa-qrcode w-4 text-center" aria-hidden="true"></i> QR Check-in
                 </a>
-                <a href="/login" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                  <i class="fa fa-sign-in w-5 text-slate-400"></i> Login
+                <a href="/demo" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#4c5a73] hover:bg-[#eef3fb] hover:text-[#172033]">
+                  <i class="fa fa-camera w-4 text-center" aria-hidden="true"></i> Face Demo
                 </a>
-                <a href="/RegisterSelect" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 transition-colors">
-                  <i class="fa fa-user-plus w-5 text-slate-400"></i> Register
-                </a>
+                <div class="pt-2 mt-2 border-t border-[#dce4ef] space-y-1.5">
+                  <a href="/login" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-semibold text-[#172033] border border-[#dce4ef] hover:bg-[#f4f7fb]">
+                    <i class="fa fa-sign-in text-[#0d4f8c]" aria-hidden="true"></i> Sign In
+                  </a>
+                  <a href="/RegisterSelect" class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#0d4f8c] hover:bg-[#08335a]">
+                    <i class="fa fa-user-plus" aria-hidden="true"></i> Register
+                  </a>
+                </div>
               {% endif %}
-            </div>
+            </nav>
           </div>
 
           <!-- Drawer Footer -->
           {% if user.is_authenticated %}
-          <div class="p-4 border-t border-slate-100">
+          <div class="p-3 border-t border-[#dce4ef]">
             <form method="POST" action="/logout" class="m-0">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition-colors">
-                <i class="fa fa-sign-out"></i> Log out
+              <button type="submit" class="flex items-center justify-center gap-2 w-full px-4 py-2.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors">
+                <i class="fa fa-sign-out" aria-hidden="true"></i> Sign Out
               </button>
             </form>
           </div>
@@ -309,24 +322,21 @@
            x-transition:leave-end="translate-y-1 opacity-0 scale-95"
            class="pointer-events-auto flex items-start gap-3 p-4 rounded-xl shadow-lg border bg-white"
            :class="{
-             'border-green-200 text-slate-800': toast.type === 'success',
-             'border-red-200 text-slate-800': toast.type === 'error' || toast.type === 'danger',
-             'border-amber-200 text-slate-800': toast.type === 'warning',
-             'border-blue-200 text-slate-800': toast.type === 'info'
+             'border-emerald-200 text-[#172033]': toast.type === 'success',
+             'border-rose-200 text-[#172033]': toast.type === 'error' || toast.type === 'danger',
+             'border-amber-200 text-[#172033]': toast.type === 'warning',
+             'border-blue-200 text-[#172033]': toast.type === 'info'
            }">
-        <!-- Icon -->
         <div class="flex-shrink-0 mt-0.5">
           <i class="fa" :class="{
-            'fa-check-circle text-green-600': toast.type === 'success',
-            'fa-exclamation-circle text-red-600': toast.type === 'error' || toast.type === 'danger',
+            'fa-check-circle text-emerald-600': toast.type === 'success',
+            'fa-exclamation-circle text-rose-600': toast.type === 'error' || toast.type === 'danger',
             'fa-exclamation-triangle text-amber-600': toast.type === 'warning',
-            'fa-info-circle text-blue-600': toast.type === 'info'
+            'fa-info-circle text-[#0d4f8c]': toast.type === 'info'
           }"></i>
         </div>
-        <!-- Message -->
         <div class="flex-1 text-sm font-medium leading-5" x-text="toast.message"></div>
-        <!-- Close button -->
-        <button @click="$store.toasts.remove(toast.id)" type="button" class="flex-shrink-0 text-slate-400 hover:text-slate-600 p-0.5 rounded">
+        <button @click="$store.toasts.remove(toast.id)" type="button" class="flex-shrink-0 text-slate-400 hover:text-slate-600 p-0.5 rounded" aria-label="Dismiss notification">
           <i class="fa fa-times text-xs"></i>
         </button>
       </div>
@@ -335,9 +345,7 @@
 
   <!-- Shared Announcement Modal Shell -->
   <div id="ariaAnnouncementModal" class="hidden" tabindex="-1" role="dialog" aria-hidden="true">
-    <div id="ariaAnnouncementModalContent">
-      <!-- Loaded via HTMX -->
-    </div>
+    <div id="ariaAnnouncementModalContent"></div>
   </div>
 
   {% block flash_messages %}
@@ -355,13 +363,9 @@
   </div>
   {% endblock %}
 
-  {% block page_header %}
-  <header class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
-    {% block PageTitle %}{% endblock %}
-  </header>
-  {% endblock %}
+  {% block page_header %}{% endblock %}
 
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4" id="main-content">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6" id="main-content">
     {% block content %}{% endblock %}
   </main>
 

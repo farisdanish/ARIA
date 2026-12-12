@@ -1,23 +1,23 @@
 {% extends "auth_base.html" %}
-{% block title %}Login - ARIA{% endblock %}
+{% block title %}Sign In — ARIA{% endblock %}
 
 {% block auth_content %}
 <div class="w-full">
-  <div class="mb-6 text-center sm:text-left">
-    <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Welcome Back</h2>
-    <p class="text-sm text-slate-500 mt-1">Enter your credentials to access your ARIA dashboard.</p>
+  <div class="mb-6">
+    <h2 class="font-display text-2xl font-bold text-[#172033] tracking-tight">Sign in to ARIA</h2>
+    <p class="text-sm text-[#4c5a73] mt-1">Enter your university credentials to access your dashboard.</p>
   </div>
 
   <form method="POST" hx-boost="false" class="space-y-5" x-data="{ showPassword: false }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-    
+
     <div>
-      <label for="userID" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+      <label for="userID" class="block text-xs font-semibold text-[#172033] mb-1.5">
         User ID / Matric Number
       </label>
       <div class="relative">
-        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-          <i class="fa fa-id-card-o text-sm"></i>
+        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#4c5a73]">
+          <i class="fa fa-id-card-o text-sm" aria-hidden="true"></i>
         </div>
         <input type="text"
                id="userID"
@@ -25,55 +25,56 @@
                placeholder="e.g. BI21110001 or STAFF100"
                required
                autofocus
-               class="block w-full pl-10 pr-3.5 py-2.5 text-sm text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-colors">
+               class="block w-full pl-10 pr-3.5 py-2.5 text-sm text-[#172033] bg-[#f4f7fb] border border-[#dce4ef] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0d4f8c] focus:border-[#0d4f8c] transition-colors">
       </div>
     </div>
 
     <div>
       <div class="flex items-center justify-between mb-1.5">
-        <label for="userPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+        <label for="userPassword" class="block text-xs font-semibold text-[#172033]">
           Password
         </label>
       </div>
       <div class="relative">
-        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-          <i class="fa fa-lock text-sm"></i>
+        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#4c5a73]">
+          <i class="fa fa-lock text-sm" aria-hidden="true"></i>
         </div>
         <input :type="showPassword ? 'text' : 'password'"
                id="userPassword"
                name="userPassword"
-               placeholder="••••••••"
+               placeholder="Enter your password"
                required
-               class="block w-full pl-10 pr-10 py-2.5 text-sm text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-colors">
+               class="block w-full pl-10 pr-10 py-2.5 text-sm text-[#172033] bg-[#f4f7fb] border border-[#dce4ef] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0d4f8c] focus:border-[#0d4f8c] transition-colors">
         <button type="button"
                 @click="showPassword = !showPassword"
-                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
+                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#4c5a73] hover:text-[#172033] focus:outline-none"
                 aria-label="Toggle password visibility">
-          <i class="fa" :class="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+          <i class="fa" :class="showPassword ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
         </button>
       </div>
     </div>
 
-    <div class="flex items-center justify-between text-sm">
-      <label class="flex items-center gap-2 cursor-pointer">
-        <input type="checkbox" id="rememberMe" class="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500">
-        <span class="text-xs text-slate-600">Remember me</span>
+    <div class="flex items-center justify-between text-xs">
+      <label class="flex items-center gap-2 cursor-pointer text-[#4c5a73]">
+        <input type="checkbox" id="rememberMe" class="w-4 h-4 text-[#0d4f8c] border-[#dce4ef] rounded focus:ring-[#0d4f8c]">
+        <span>Remember me</span>
       </label>
-      <a href="#" class="text-xs font-semibold text-blue-700 hover:text-blue-900 transition-colors">Forgot password?</a>
+      <a href="/" class="font-semibold text-[#0d4f8c] hover:underline">Live room schedule</a>
     </div>
 
     <button type="submit"
-            class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 rounded-xl shadow-sm transition-all hover:shadow">
+            class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold text-white bg-[#0d4f8c] hover:bg-[#08335a] focus:outline-none focus:ring-4 focus:ring-[#0d4f8c]/20 rounded-xl shadow-xs transition-colors">
       <span>Sign In</span>
-      <i class="fa fa-arrow-right text-xs"></i>
+      <i class="fa fa-arrow-right text-xs" aria-hidden="true"></i>
     </button>
   </form>
 
-  <div class="mt-8 pt-6 border-t border-slate-100 text-center">
-    <p class="text-xs text-slate-500 mb-3">Don't have an account yet?</p>
+  <div class="mt-7 pt-6 border-t border-[#eef3fb] text-center">
+    <p class="text-xs text-[#4c5a73] mb-3">New to ARIA Smart Campus?</p>
     <a href="/RegisterSelect"
-       class="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-full transition-colors">
-      Create an Account
+       class="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 text-xs font-semibold text-[#0d4f8c] bg-[#eef3fb] hover:bg-[#dce8f8] rounded-xl transition-colors">
+      <i class="fa fa-user-plus" aria-hidden="true"></i>
+      <span>Create an Account</span>
     </a>
   </div>
 </div>

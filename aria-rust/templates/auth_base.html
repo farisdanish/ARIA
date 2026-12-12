@@ -1,105 +1,118 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-50">
+<html lang="en" class="h-full bg-[#f4f7fb]">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>{% block title %}ARIA{% endblock %}</title>
+  <title>{% block title %}ARIA — Sign In{% endblock %}</title>
 
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" integrity="sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/aria-theme.css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}" />
 
   <style>
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
     [x-cloak] { display: none !important; }
   </style>
 </head>
 
-<body class="min-h-full flex flex-col justify-center bg-slate-50 text-slate-800 antialiased">
-  <div class="min-h-screen flex flex-col lg:flex-row">
-    
-    <!-- Left Hero Column (Desktop) -->
-    <div class="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-[#0d4f8c] via-[#0a3e6f] to-[#082a4d] text-white p-12 lg:p-16 flex-col justify-between relative overflow-hidden">
-      <!-- Background Glow Decorations -->
-      <div class="absolute -top-24 -left-24 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
-      <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+<body class="min-h-screen flex flex-col lg:flex-row bg-[#f4f7fb] text-[#172033] antialiased">
+  <!-- Left Hero Column (Desktop) -->
+  <div class="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-[#0d4f8c] via-[#08335a] to-[#001c39] text-white p-12 xl:p-16 flex-col justify-between relative overflow-hidden">
+    <div class="absolute -top-24 -left-24 w-96 h-96 bg-[#28609e]/25 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-[#1f9d8b]/20 rounded-full blur-3xl pointer-events-none"></div>
 
-      <div class="relative z-10">
-        <a href="/" class="inline-flex items-center mb-8 transition-transform hover:scale-105">
-          <img src="{{ url_for('static', filename='aria-logo.svg') }}" alt="ARIA" class="h-12 w-auto">
-        </a>
-        <h1 class="text-3xl lg:text-4xl font-bold tracking-tight text-white mb-3">
-          Automated Room Interaction & Access
-        </h1>
-        <p class="text-lg text-blue-100/80 max-w-md">
-          Intelligent facial recognition and real-time scheduling for university meeting spaces.
-        </p>
-      </div>
-
-      <!-- Feature List -->
-      <div class="relative z-10 space-y-6 my-auto py-8">
-        <div class="flex items-start gap-4">
-          <div class="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-teal-300 text-xl flex-shrink-0 shadow-sm">
-            <i class="fa fa-user-circle"></i>
-          </div>
-          <div>
-            <h3 class="font-semibold text-white text-base">Biometric Access</h3>
-            <p class="text-sm text-blue-100/70">Seamless room unlocking using state-of-the-art FaceNet recognition.</p>
-          </div>
+    <div class="relative z-10">
+      <a href="/" class="inline-flex items-center gap-3 mb-10 group">
+        <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white shadow-sm group-hover:bg-white/20 transition">
+          <i class="fa fa-shield text-xl" aria-hidden="true"></i>
         </div>
-
-        <div class="flex items-start gap-4">
-          <div class="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-teal-300 text-xl flex-shrink-0 shadow-sm">
-            <i class="fa fa-qrcode"></i>
-          </div>
-          <div>
-            <h3 class="font-semibold text-white text-base">QR Check-in</h3>
-            <p class="text-sm text-blue-100/70">Instant guest and member attendance verification with time-bound dynamic tokens.</p>
-          </div>
+        <div class="leading-tight">
+          <div class="font-display font-extrabold text-xl tracking-tight text-white">ARIA</div>
+          <div class="text-xs font-medium text-blue-100/75">Smart Campus Access</div>
         </div>
-
-        <div class="flex items-start gap-4">
-          <div class="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-teal-300 text-xl flex-shrink-0 shadow-sm">
-            <i class="fa fa-calendar-check-o"></i>
-          </div>
-          <div>
-            <h3 class="font-semibold text-white text-base">Smart Scheduling</h3>
-            <p class="text-sm text-blue-100/70">Conflict-free room reservation with live calendar availability.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="relative z-10 pt-6 border-t border-white/10 text-xs text-blue-200/60">
-        &copy; 2026 ARIA Smart Booking Platform. Universiti Malaysia Sabah.
-      </div>
+      </a>
+      <h1 class="font-display text-3xl xl:text-4xl font-extrabold tracking-tight text-white leading-tight mb-4">
+        Automated Room Identification &amp; Access
+      </h1>
+      <p class="text-base text-blue-100/80 max-w-md leading-relaxed">
+        Contactless facial recognition, dynamic QR check-in, and real-time room scheduling across campus spaces.
+      </p>
     </div>
 
-    <!-- Right Form Column -->
-    <div class="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-12 py-12 bg-slate-50 overflow-y-auto">
-      <div class="max-w-md w-full mx-auto">
-        <!-- Mobile Header Branding -->
-        <div class="lg:hidden text-center mb-8">
-          <a href="/" class="inline-flex items-center">
-            <img src="{{ url_for('static', filename='aria-logo.svg') }}" alt="ARIA" class="h-10 w-auto">
-          </a>
-          <p class="text-xs text-slate-500 mt-1">Smart Room Booking Platform</p>
+    <!-- Feature Highlights (Matches Stitch Sign-In Prototype) -->
+    <div class="relative z-10 space-y-5 my-auto py-8">
+      <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
+        <div class="w-11 h-11 rounded-xl bg-[#1f9d8b]/20 text-[#6ad9c5] flex items-center justify-center text-lg shrink-0">
+          <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
         </div>
+        <div>
+          <h2 class="font-display font-bold text-white text-sm">Live Room Schedules</h2>
+          <p class="text-xs text-blue-100/75 mt-0.5 leading-relaxed">Conflict-free room and event hall reservations with real-time availability.</p>
+        </div>
+      </div>
 
-        <!-- Auth Content Block -->
-        <div class="bg-white p-8 sm:p-10 rounded-2xl shadow-sm border border-slate-200/80">
-          {% block auth_content %}{% endblock %}
+      <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
+        <div class="w-11 h-11 rounded-xl bg-[#1f9d8b]/20 text-[#6ad9c5] flex items-center justify-center text-lg shrink-0">
+          <i class="fa fa-qrcode" aria-hidden="true"></i>
+        </div>
+        <div>
+          <h2 class="font-display font-bold text-white text-sm">Instant QR Check-in</h2>
+          <p class="text-xs text-blue-100/75 mt-0.5 leading-relaxed">Time-bound dynamic QR passes for fast attendance verification and door unlock.</p>
+        </div>
+      </div>
+
+      <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
+        <div class="w-11 h-11 rounded-xl bg-[#1f9d8b]/20 text-[#6ad9c5] flex items-center justify-center text-lg shrink-0">
+          <i class="fa fa-user-circle-o" aria-hidden="true"></i>
+        </div>
+        <div>
+          <h2 class="font-display font-bold text-white text-sm">FaceNet Biometric Entry</h2>
+          <p class="text-xs text-blue-100/75 mt-0.5 leading-relaxed">Seamless contactless room unlocking powered by encrypted biometric embeddings.</p>
         </div>
       </div>
     </div>
 
+    <div class="relative z-10 pt-5 border-t border-white/10 flex items-center justify-between text-xs text-blue-100/65">
+      <span>&copy; 2026 ARIA Smart Campus Platform</span>
+      <a href="/" class="hover:text-white transition-colors">Back to Live Rooms &rarr;</a>
+    </div>
   </div>
+
+  <!-- Right Form Column -->
+  <main class="w-full lg:w-1/2 flex-1 flex flex-col justify-center px-4 sm:px-8 lg:px-12 xl:px-16 py-10 bg-[#f4f7fb] overflow-y-auto">
+    <div class="max-w-md w-full mx-auto">
+      <!-- Mobile Brand Header -->
+      <div class="lg:hidden flex items-center justify-center gap-2.5 mb-7">
+        <a href="/" class="inline-flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-[#0d4f8c] text-white flex items-center justify-center shadow-xs">
+            <i class="fa fa-shield text-base" aria-hidden="true"></i>
+          </div>
+          <div class="text-left leading-tight">
+            <div class="font-display font-bold text-base text-[#172033]">ARIA</div>
+            <div class="text-[11px] font-medium text-[#4c5a73]">Smart Campus Access</div>
+          </div>
+        </a>
+      </div>
+
+      <!-- Auth Content Card -->
+      <div class="bg-white p-7 sm:p-9 rounded-2xl shadow-sm border border-[#dce4ef]">
+        {% block auth_content %}{% endblock %}
+      </div>
+    </div>
+  </main>
 
   <!-- Reactive Alpine Toast Notifications Container -->
   <div aria-live="polite" aria-atomic="true" class="fixed top-6 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
@@ -113,21 +126,21 @@
            x-transition:leave-end="translate-y-1 opacity-0 scale-95"
            class="pointer-events-auto flex items-start gap-3 p-4 rounded-xl shadow-lg border bg-white"
            :class="{
-             'border-green-200 text-slate-800': toast.type === 'success',
-             'border-red-200 text-slate-800': toast.type === 'error' || toast.type === 'danger',
-             'border-amber-200 text-slate-800': toast.type === 'warning',
-             'border-blue-200 text-slate-800': toast.type === 'info'
+             'border-emerald-200 text-[#172033]': toast.type === 'success',
+             'border-rose-200 text-[#172033]': toast.type === 'error' || toast.type === 'danger',
+             'border-amber-200 text-[#172033]': toast.type === 'warning',
+             'border-blue-200 text-[#172033]': toast.type === 'info'
            }">
         <div class="flex-shrink-0 mt-0.5">
           <i class="fa" :class="{
-            'fa-check-circle text-green-600': toast.type === 'success',
-            'fa-exclamation-circle text-red-600': toast.type === 'error' || toast.type === 'danger',
+            'fa-check-circle text-emerald-600': toast.type === 'success',
+            'fa-exclamation-circle text-rose-600': toast.type === 'error' || toast.type === 'danger',
             'fa-exclamation-triangle text-amber-600': toast.type === 'warning',
-            'fa-info-circle text-blue-600': toast.type === 'info'
+            'fa-info-circle text-[#0d4f8c]': toast.type === 'info'
           }"></i>
         </div>
         <div class="flex-1 text-sm font-medium leading-5" x-text="toast.message"></div>
-        <button @click="$store.toasts.remove(toast.id)" type="button" class="flex-shrink-0 text-slate-400 hover:text-slate-600 p-0.5 rounded">
+        <button @click="$store.toasts.remove(toast.id)" type="button" class="flex-shrink-0 text-slate-400 hover:text-slate-600 p-0.5 rounded" aria-label="Dismiss notification">
           <i class="fa fa-times text-xs"></i>
         </button>
       </div>

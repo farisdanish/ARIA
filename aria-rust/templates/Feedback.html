@@ -1,128 +1,71 @@
 {% extends "base.html" %}
-
-{% block title %}Share Feedback — ARIA{% endblock %}
+{% block title %}Booking Feedback — ARIA{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto space-y-6">
-  <!-- Page Header -->
+  <!-- Flat Stitch Header -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-black text-slate-900 tracking-tight">Booking Feedback</h1>
-      <p class="text-xs text-slate-500 mt-1">Help us improve campus facility services by sharing your experience.</p>
+      <h1 class="font-display text-2xl sm:text-[28px] font-bold text-[#172033] tracking-tight">Booking Feedback</h1>
+      <p class="text-sm text-[#4c5a73] mt-0.5">Help us improve campus facilities and biometric kiosks by sharing your experience.</p>
     </div>
-    <div>
-      <a href="/" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs">
-        <i class="fa fa-arrow-left"></i>
-        <span>Return to Dashboard</span>
-      </a>
-    </div>
+    <a href="{{ '/homeStud' if user.is_student else '/homeStaff' if user.is_staff else '/' }}"
+       class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#4c5a73] bg-white border border-[#dce4ef] rounded-lg hover:bg-[#eef3fb] transition-colors self-start sm:self-auto">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>
+      <span>Return to Dashboard</span>
+    </a>
   </div>
 
   <!-- Feedback Form Card -->
-  <div class="aria-card p-6 sm:p-8" x-data="{ feedbackType: '' }">
-    <div class="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-      <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base">
-        <i class="fa fa-commenting-o"></i>
+  <div class="bg-white rounded-xl border border-[#dce4ef] p-6 sm:p-8 shadow-2xs" x-data="{ feedbackType: 'Room' }">
+    <div class="flex items-center gap-3 mb-6 pb-4 border-b border-[#dce4ef]">
+      <div class="w-10 h-10 rounded-xl bg-[#eef3fb] text-[#0d4f8c] flex items-center justify-center text-base shrink-0">
+        <i class="fa fa-commenting-o" aria-hidden="true"></i>
       </div>
       <div>
-        <h2 class="text-base font-bold text-slate-900">Your Experience Matters</h2>
-        <p class="text-xs text-slate-400">Select a completed booking and submit your rating and comments.</p>
+        <h2 class="font-display text-base font-bold text-[#172033]">Quick Feedback</h2>
+        <p class="text-xs text-[#4c5a73]">Select a booking category and share your observations.</p>
       </div>
     </div>
 
-    <form action="/feedback" method="POST" class="space-y-5">
+    <form action="/feedback" method="POST" hx-boost="false" class="space-y-5">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-      <!-- User Identification Badge -->
+      {% set fb_name = user.StudName if user.is_student and user.StudName else user.StaffName if user.is_staff and user.StaffName else user.name if user.name else 'User' %}
+      {% set fb_id = user.StudID if user.is_student else user.StaffID if user.is_staff else 'Admin' %}
       <div>
-        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Submitted By</label>
-        <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-          <div class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
-            {{ user.StudName[0] if is_Student else user.StaffName[0] if is_Staff else 'A' }}
+        <label class="block text-xs font-semibold text-[#172033] mb-1.5">Submitted By</label>
+        <div class="flex items-center gap-3 p-3.5 rounded-xl bg-[#f4f7fb] border border-[#dce4ef]">
+          <div class="w-8 h-8 rounded-full bg-[#0d4f8c] text-white flex items-center justify-center font-bold text-xs shrink-0">
+            {{ fb_name[0]|upper }}
           </div>
           <div>
-            <div class="text-xs font-bold text-slate-800">
-              {{ user.StudName if is_Student else user.StaffName if is_Staff else 'Administrator' }}
-            </div>
-            <div class="text-[11px] font-mono text-slate-400">
-              {{ user.StudID if is_Student else user.StaffID if is_Staff else 'Admin' }}
-            </div>
+            <div class="text-xs font-bold text-[#172033]">{{ fb_name }}</div>
+            <div class="text-[11px] font-mono text-[#0d4f8c] tabular-nums">{{ fb_id }}</div>
           </div>
         </div>
       </div>
 
-      <!-- Booking Type Selection -->
       <div>
-        <label for="feedbackType" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Booking Category</label>
-        <select id="feedbackType"
-                name="feedbackType"
-                x-model="feedbackType"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
-                required>
-          <option value="" disabled selected>Select category...</option>
+        <label for="feedbackType" class="block text-xs font-semibold text-[#172033] mb-1.5">Booking Category</label>
+        <select id="feedbackType" name="feedbackType" x-model="feedbackType" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#dce4ef] bg-[#f4f7fb] text-xs font-medium text-[#172033] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0d4f8c]">
           <option value="Room">Room Booking</option>
           <option value="Event">Event Booking</option>
         </select>
       </div>
 
-      <!-- Room Booking Selection -->
-      <div x-show="feedbackType === 'Room'" x-cloak>
-        <label for="rbook" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Associated Room Booking</label>
-        <select id="rbook"
-                name="rbook"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
-          <option value="" disabled selected>Choose a booking...</option>
-          {% for rb in roombookings %}
-          {% for rm in roomlist %}
-          {% if rm.RoomID == rb.RoomID %}
-          <option value="{{ rb.RBookID }}">
-            #{{ rb.RBookID }} - {{ rm.RoomName }} ({{ rb.Start  }})
-          </option>
-          {% endif %}
-          {% endfor %}
-          {% else %}
-          <option disabled>No recent bookings recorded.</option>
-          {% endfor %}
-        </select>
-      </div>
-
-      <!-- Event Booking Selection -->
-      <div x-show="feedbackType === 'Event'" x-cloak>
-        <label for="ebook" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Associated Event Booking</label>
-        <select id="ebook"
-                name="ebook"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
-          <option value="" disabled selected>Choose an event...</option>
-          {% for eb in eventbookings %}
-          {% for rm in roomlist %}
-          {% if rm.RoomID == eb.RoomID %}
-          <option value="{{ eb.EBookID }}">
-            #{{ eb.EBookID }} - {{ rm.RoomName }} ({{ eb.Start  }})
-          </option>
-          {% endif %}
-          {% endfor %}
-          {% else %}
-          <option disabled>No recent event bookings recorded.</option>
-          {% endfor %}
-        </select>
-      </div>
-
-      <!-- Feedback Comments Area -->
       <div>
-        <label for="FeedbackContent" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Comments & Observations</label>
-        <textarea id="FeedbackContent"
-                  name="FeedbackContent"
-                  rows="4"
-                  required
-                  placeholder="Share details on room condition, equipment functionality, air conditioning, cleanliness, or security..."
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"></textarea>
+        <label for="FeedbackContent" class="block text-xs font-semibold text-[#172033] mb-1.5">Comments &amp; Observations</label>
+        <textarea id="FeedbackContent" name="FeedbackContent" rows="5" required
+                  placeholder="Share details on room condition, AV equipment, air conditioning, cleanliness, or kiosk access..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-[#dce4ef] bg-[#f4f7fb] text-xs text-[#172033] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0d4f8c]"></textarea>
       </div>
 
-      <!-- Submit Button -->
-      <div class="pt-2">
+      <div class="flex justify-end">
         <button type="submit"
-                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-xs">
-          <i class="fa fa-paper-plane"></i>
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-[#0d4f8c] hover:bg-[#08335a] shadow-xs transition-colors">
+          <i class="fa fa-paper-plane" aria-hidden="true"></i>
           <span>Submit Feedback</span>
         </button>
       </div>
