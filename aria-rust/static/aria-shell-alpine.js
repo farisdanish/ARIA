@@ -54,7 +54,7 @@ document.addEventListener('alpine:init', () => {
       window.showToast(message, category);
     });
 
-    container.innerHTML = '';
+    container.replaceChildren();
   }
 
   processLegacyFlashes();
