@@ -19,8 +19,10 @@ jobs:
           username: ${{ secrets.GCP_VM_USER }}
           key: ${{ secrets.GCP_SSH_PRIVATE_KEY }}
           script: |
+            set -euo pipefail
             cd /home/aria/ARIA
-            git pull origin master
+            git fetch origin master
+            git reset --hard origin/master
             source aria-app/venv/bin/activate
             pip install -r aria-app/requirements.txt --quiet
             
