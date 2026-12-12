@@ -171,11 +171,33 @@ async fn require_admin_csrf(
     Ok(sess)
 }
 
+fn escape_html(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn parse_iso_local_datetime(s: &str) -> Result<NaiveDateTime, AppError> {
+    let trimmed = s.trim();
+    NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%dT%H:%M:%S")
+        .or_else(|_| NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%dT%H:%M"))
+        .map_err(|_| AppError::Validation("Invalid date/time format".to_string()))
+}
+
 fn parse_date_time(date: &str, time: &str) -> Result<NaiveDateTime, AppError> {
     let combined = format!("{} {}", date.trim(), time.trim());
     NaiveDateTime::parse_from_str(&combined, "%Y-%m-%d %H:%M:%S")
         .or_else(|_| NaiveDateTime::parse_from_str(&combined, "%Y-%m-%d %H:%M"))
-        .map_err(|_| AppError::Validation(format!("Invalid date/time: {combined}")))
+        .map_err(|_| AppError::Validation("Invalid date/time format".to_string()))
 }
 
 fn parse_room_status(s: &str) -> Option<RoomStatus> {
@@ -285,18 +307,34 @@ pub async fn add_rbook_post(
 ) -> Result<Response, AppError> {
     let (f, _) = parse_form_or_multipart(&headers, &body);
     let sess = require_session_csrf(&state, &jar, &headers, &f).await?;
+    let is_htmx = headers.contains_key("hx-request");
+    let fallback_redirect = match sess.user.role {
+        UserRole::Student => "/homeStud",
+        UserRole::Staff => "/homeStaff",
+        UserRole::Admin => "/homeAdmin",
+    };
+
     let room_id: i32 = f
         .get("roomSelect")
+        .or_else(|| f.get("RoomID"))
         .and_then(|v| v.parse().ok())
         .ok_or_else(|| AppError::Validation("Invalid room".to_string()))?;
-    let start = parse_date_time(
-        f.get("rbookstart").map(String::as_str).unwrap_or(""),
-        f.get("rbooktimeStart").map(String::as_str).unwrap_or(""),
-    )?;
-    let end = parse_date_time(
-        f.get("rbookend").map(String::as_str).unwrap_or(""),
-        f.get("rbooktimeEnd").map(String::as_str).unwrap_or(""),
-    )?;
+    let start = if let Some(iso) = f.get("Start").filter(|s| !s.trim().is_empty()) {
+        parse_iso_local_datetime(iso)?
+    } else {
+        parse_date_time(
+            f.get("rbookstart").map(String::as_str).unwrap_or(""),
+            f.get("rbooktimeStart").map(String::as_str).unwrap_or(""),
+        )?
+    };
+    let end = if let Some(iso) = f.get("End").filter(|s| !s.trim().is_empty()) {
+        parse_iso_local_datetime(iso)?
+    } else {
+        parse_date_time(
+            f.get("rbookend").map(String::as_str).unwrap_or(""),
+            f.get("rbooktimeEnd").map(String::as_str).unwrap_or(""),
+        )?
+    };
     let (stud_id, staff_id) = match sess.user.role {
         UserRole::Student => (Some(sess.user.user_id.clone()), None),
         UserRole::Staff => (None, Some(sess.user.user_id.clone())),
@@ -312,23 +350,44 @@ pub async fn add_rbook_post(
         checkin_method: f.get("checkinMethod").cloned(),
     };
     match create_room_booking(&state.db, input).await {
-        Ok(b) => Ok((
-            StatusCode::OK,
-            [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
-            Html(format!(
-                "<div class=\"p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm\">Room booking #{} created.</div>",
-                b.rbook_id
-            )),
-        )
-            .into_response()),
-        Err(err) => Ok((
-            StatusCode::OK,
-            Html(format!(
-                "<div class=\"p-3 rounded-lg bg-red-50 text-red-700 text-sm\">{}</div>",
-                err
-            )),
-        )
-            .into_response()),
+        Ok(b) => {
+            if !is_htmx {
+                let _ = push_flash(
+                    &state,
+                    &jar,
+                    "success",
+                    &format!("Room booking #{} created.", b.rbook_id),
+                )
+                .await;
+                return Ok(Redirect::to(fallback_redirect).into_response());
+            }
+            Ok((
+                StatusCode::OK,
+                [(
+                    axum::http::header::HeaderName::from_static("hx-refresh"),
+                    "true",
+                )],
+                Html(format!(
+                    "<div class=\"p-3 rounded-lg bg-emerald-50 text-emerald-700 text-sm\">Room booking #{} created.</div>",
+                    b.rbook_id
+                )),
+            )
+                .into_response())
+        }
+        Err(err) => {
+            if !is_htmx {
+                let _ = push_flash(&state, &jar, "error", &err.to_string()).await;
+                return Ok(Redirect::to(fallback_redirect).into_response());
+            }
+            Ok((
+                StatusCode::OK,
+                Html(format!(
+                    "<div class=\"p-3 rounded-lg bg-red-50 text-red-700 text-sm\">{}</div>",
+                    escape_html(&err.to_string())
+                )),
+            )
+                .into_response())
+        }
     }
 }
 
@@ -381,7 +440,7 @@ pub async fn add_ebook_post(
             StatusCode::OK,
             Html(format!(
                 "<div class=\"p-3 rounded-lg bg-red-50 text-red-700 text-sm\">{}</div>",
-                err
+                escape_html(&err.to_string())
             )),
         )
             .into_response()),
@@ -663,6 +722,33 @@ pub async fn delete_demo_log_post(
     Ok(Redirect::to("/ManageDemoLogs").into_response())
 }
 
+async fn record_registered_face(
+    db: &sqlx::PgPool,
+    user: &crate::domain::auth::AuthenticatedUser,
+) {
+    let (stud_id, staff_id) = match user.role {
+        UserRole::Student => (Some(user.user_id.as_str()), None),
+        UserRole::Staff => (None, Some(user.user_id.as_str())),
+        UserRole::Admin => return,
+    };
+    let exists: bool = sqlx::query_scalar(
+        r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
+    )
+    .bind(&user.user_id)
+    .fetch_one(db)
+    .await
+    .unwrap_or(false);
+    if !exists {
+        let _ = sqlx::query(
+            r#"INSERT INTO registeredfaces ("FaceIMG", "StudID", "StaffID") VALUES ('ml_enrolled', $1, $2)"#,
+        )
+        .bind(stud_id)
+        .bind(staff_id)
+        .execute(db)
+        .await;
+    }
+}
+
 pub async fn register_face_upload_post(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -670,7 +756,7 @@ pub async fn register_face_upload_post(
     body: Bytes,
 ) -> Result<Response, AppError> {
     let (f, file_bytes) = parse_form_or_multipart(&headers, &body);
-    let _sess = require_session_csrf(&state, &jar, &headers, &f).await?;
+    let sess = require_session_csrf(&state, &jar, &headers, &f).await?;
     let Some(bytes) = file_bytes else {
         let _ = push_flash(
             &state,
@@ -694,6 +780,7 @@ pub async fn register_face_upload_post(
     }
     match req.send().await {
         Ok(resp) if resp.status().is_success() => {
+            record_registered_face(&state.db, &sess.user).await;
             let _ = push_flash(
                 &state,
                 &jar,
@@ -810,6 +897,7 @@ pub async fn process_scanner_frame_post(
             }
 
             if count >= TRAIN_LIMIT {
+                record_registered_face(&state.db, &sess.user).await;
                 let redirect_to = match sess.user.role {
                     UserRole::Student => "/homeStud",
                     UserRole::Staff => "/homeStaff",

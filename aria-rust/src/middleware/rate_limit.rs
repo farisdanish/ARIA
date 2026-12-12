@@ -38,8 +38,10 @@ fn route_bucket(path: &str) -> (&'static str, u64, u64) {
         ("login", 10, 60)
     } else if path == "/api/auth/check-id" {
         ("check_id", 20, 60)
-    } else if path == "/api/recognize_frame" || path == "/process_scanner_frame" {
+    } else if path == "/api/recognize_frame" {
         ("face_recog", 5, 60)
+    } else if path == "/process_scanner_frame" {
+        ("face_enroll", 30, 60)
     } else if path.starts_with("/demo/") {
         ("demo", 10, 60)
     } else {
@@ -141,5 +143,6 @@ mod tests {
     fn default_bucket_allows_normal_browsing() {
         assert_eq!(route_bucket("/"), ("default", 120, 60));
         assert_eq!(route_bucket("/login"), ("login", 10, 60));
+        assert_eq!(route_bucket("/process_scanner_frame"), ("face_enroll", 30, 60));
     }
 }

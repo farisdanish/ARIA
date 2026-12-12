@@ -37,8 +37,10 @@
               <select id="roomSelect" name="roomSelect" class="aria-input" required>
                 <option disabled selected value>Choose a room...</option>
                 {% for r in roomlist %}
-                {% if r.RoomStatus != "Closed" and r.RoomType == "Normal Room" %}
-                <option value="{{ r.RoomID }}">{{ r.RoomName }}</option>
+                {% set rstatus = r.room_status|default(r.RoomStatus) %}
+                {% set rtype = r.room_type|default(r.RoomType) %}
+                {% if rstatus != "Closed" and rstatus != "Maintenance" and rtype == "Normal Room" %}
+                <option value="{{ r.room_id|default(r.RoomID) }}">{{ r.room_name|default(r.RoomName) }}</option>
                 {% endif %}
                 {% endfor %}
               </select>
@@ -167,8 +169,10 @@
               <select id="eroomSelect" name="eroomSelect" class="aria-input" required>
                 <option disabled selected value>Choose an event hall...</option>
                 {% for r in roomlist %}
-                {% if r.RoomStatus != "Closed" and r.RoomType == "Event Room" %}
-                <option value="{{ r.RoomID }}">{{ r.RoomName }}</option>
+                {% set rstatus = r.room_status|default(r.RoomStatus) %}
+                {% set rtype = r.room_type|default(r.RoomType) %}
+                {% if rstatus != "Closed" and rstatus != "Maintenance" and rtype != "Normal Room" %}
+                <option value="{{ r.room_id|default(r.RoomID) }}">{{ r.room_name|default(r.RoomName) }}</option>
                 {% endif %}
                 {% endfor %}
               </select>
