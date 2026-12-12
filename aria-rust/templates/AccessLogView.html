@@ -71,7 +71,7 @@
 
           {% set room_name = '' %}
           {% set room_type = '' %}
-          {% for rm in roomlist %}{% if rm.RoomID == r.RoomID %}{% set room_name = rm.RoomName %}{% set room_type = rm.RoomType %}{% endif %}{% endfor %}
+          {% for rm in roomlist %}{% if (rm.room_id|default(rm.RoomID)) == r.RoomID %}{% set room_name = rm.room_name|default(rm.RoomName) %}{% set room_type = rm.room_type|default(rm.RoomType) %}{% endif %}{% endfor %}
 
           <tr class="hover:bg-slate-50/70 transition"
               x-show="(statusFilter === 'all' || (statusFilter === 'pass' && '{{ r.Status }}' === '0') || (statusFilter === 'fail' && '{{ r.Status }}' === '1')) &&

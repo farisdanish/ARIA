@@ -36,7 +36,7 @@
           <option value="all">All Normal Rooms</option>
           {% for r in roomlist %}
           {% if r.RoomStatus != "Closed" and r.RoomType == "Normal Room" %}
-          <option value="{{ r.RoomID }}">{{ r.RoomName }}</option>
+          <option value="{{ r.room_id|default(r.RoomID) }}">{{ r.room_name|default(r.RoomName) }}</option>
           {% endif %}
           {% endfor %}
         </select>
@@ -86,14 +86,14 @@
           successCallback([
             {% for row in roombookings %}
               {
-                id: '{{ row.RBookID }}',
+                id: '{{ row.rbook_id|default(row.RBookID) }}',
                 title: '{{ row.StudID if row.StudID else row.StaffID }}',
                 start: '{{ row.Start }}',
                 end: '{{ row.End }}',
                 description: '{{ row.Purpose }}',
                 extendedProps: {
-                  location: '{{ row.RoomID }}',
-                  status: '{{ row.RBookStatus }}'
+                  location: '{{ row.room_id|default(row.RoomID) }}',
+                  status: '{{ row.rbook_status|default(row.RBookStatus) }}'
                 }
               },
             {% endfor %}

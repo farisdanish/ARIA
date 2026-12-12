@@ -21,7 +21,7 @@
       <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Rooms Occupied</span>
     </div>
     <div class="text-2xl font-extrabold text-slate-900 tracking-tight">
-      {{ roombookings|selectattr("RBookStatus", "equalto", "Ongoing")|list|length + eventbookings|selectattr("EbookStatus", "equalto", "Ongoing")|list|length }}
+      {{ roombookings|selectattr("rbook_status", "equalto", "Ongoing")|list|length + eventbookings|selectattr("ebook_status", "equalto", "Ongoing")|list|length }}
     </div>
   </div>
 

@@ -113,10 +113,10 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-[#172033] truncate">
-                  {{ rb.StudID if rb.StudID else rb.StaffID }}
+                  {{ rb.stud_id|default(rb.StudID) or rb.staff_id|default(rb.StaffID) or 'Guest' }}
                 </div>
                 <div class="text-xs text-[#4c5a73] tabular-nums truncate">
-                  Room #{{ rb.RoomID }} &middot; {{ rb.Start }}
+                  Room #{{ rb.room_id|default(rb.RoomID) }} &middot; {{ rb.start|default(rb.Start) }}
                 </div>
               </div>
               <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#eef3fb] text-[#0d4f8c] whitespace-nowrap">

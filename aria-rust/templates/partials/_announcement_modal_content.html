@@ -1,17 +1,11 @@
-<div class="modal-header border-bottom-0 pb-0">
-    <h4 class="modal-title fw-bold">{{ announcement.Title }}</h4>
-    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<div class="p-5 border-b border-[#dce4ef] flex items-start justify-between gap-3">
+  <div>
+    <p class="text-[11px] font-semibold text-[#0d4f8c] uppercase tracking-wider tabular-nums">
+      Published {{ announcement.post_date|default(announcement.PostDate) }} &middot; By Admin
+    </p>
+    <h4 class="font-display text-lg font-bold text-[#172033] mt-0.5">{{ announcement.title|default(announcement.Title) }}</h4>
+  </div>
 </div>
-<div class="modal-body py-4">
-    <div class="mb-3 text-muted small d-flex align-items-center gap-2">
-        <i class="fa fa-calendar text-primary"></i> 
-        <span>Published {{ announcement.PostDate }}</span>
-        <span class="ms-auto">By Admin</span>
-    </div>
-    <div class="announcement-content text-dark lh-base" style="white-space: pre-wrap;">
-        {{ announcement.Content }}
-    </div>
-</div>
-<div class="modal-footer border-top-0">
-    <button type="button" class="btn btn-light px-4 rounded-pill" data-bs-dismiss="modal">Close</button>
+<div class="p-5 text-sm text-[#172033] leading-relaxed whitespace-pre-wrap">
+  {{ announcement.content|default(announcement.Content) }}
 </div>

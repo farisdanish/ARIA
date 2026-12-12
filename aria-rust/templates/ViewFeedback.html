@@ -64,7 +64,7 @@
               {{ fb.Content }}
             </td>
             <td class="px-5 py-4 whitespace-nowrap text-slate-400">
-              {{ fb.PostDate  }}
+              {{ fb.post_date|default(fb.PostDate) }}
             </td>
           </tr>
           {% else %}

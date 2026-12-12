@@ -36,7 +36,7 @@
           <option value="all">All Event Halls</option>
           {% for r in roomlist %}
           {% if r.RoomStatus != "Closed" and r.RoomType == "Event Room" %}
-          <option value="{{ r.RoomID }}">{{ r.RoomName }}</option>
+          <option value="{{ r.room_id|default(r.RoomID) }}">{{ r.room_name|default(r.RoomName) }}</option>
           {% endif %}
           {% endfor %}
         </select>
@@ -86,13 +86,13 @@
           successCallback([
             {% for row in eventbookings %}
               {
-                id: '{{ row.EBookID }}',
+                id: '{{ row.ebook_id|default(row.EBookID) }}',
                 title: '{{ row.StudID if row.StudID else row.StaffID }}',
                 start: '{{ row.Start }}',
                 end: '{{ row.End }}',
                 description: '{{ row.Purpose }}',
                 extendedProps: {
-                  location: '{{ row.RoomID }}',
+                  location: '{{ row.room_id|default(row.RoomID) }}',
                   status: '{{ row.EBookStatus }}'
                 }
               },

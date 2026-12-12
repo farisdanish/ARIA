@@ -119,3 +119,103 @@ pub fn render_template<S: Serialize>(
 ) -> Result<String, AppError> {
     render_template_with_request(templates_dir, name, ctx, "", &[])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn key_templates_render_rust_snake_case_structs() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
+        let room = json!({
+            "room_id": 42,
+            "room_name": "Smart Lab 42",
+            "room_type": "Normal Room",
+            "room_status": "Available",
+            "room_info": "40 seats",
+            "room_img": null
+        });
+        let hall = json!({
+            "room_id": 43,
+            "room_name": "Main Auditorium",
+            "room_type": "Event Room",
+            "room_status": "Available",
+            "room_info": "200 seats",
+            "room_img": null
+        });
+        let rbook = json!({
+            "rbook_id": 701,
+            "room_id": 42,
+            "stud_id": "BI21110001",
+            "staff_id": null,
+            "start": "2026-12-12T10:00:00",
+            "end": "2026-12-12T12:00:00",
+            "purpose": "Study",
+            "rbook_status": "Upcoming"
+        });
+        let ebook = json!({
+            "ebook_id": 801,
+            "room_id": 43,
+            "stud_id": null,
+            "staff_id": "STF001",
+            "start": "2026-12-13T14:00:00",
+            "end": "2026-12-13T16:00:00",
+            "purpose": "Seminar",
+            "ebook_status": "Upcoming"
+        });
+        let ann = json!({
+            "announce_id": 9,
+            "title": "Kiosk Upgrade",
+            "post_date": "2026-12-12T08:00:00",
+            "content": "North wing updated."
+        });
+        let ctx = json!({
+            "user": {
+                "is_authenticated": true,
+                "is_student": true,
+                "is_staff": false,
+                "is_admin": false,
+                "StudID": "BI21110001",
+                "StudName": "John Doe"
+            },
+            "current_path": "/homeStud",
+            "curr_date": "12-12-2026",
+            "page": 1,
+            "rooms": [room, hall],
+            "roomlist": [room, hall],
+            "rbookings": [rbook],
+            "roombookings": [rbook],
+            "room_bookings": [rbook],
+            "ebookings": [ebook],
+            "eventbookings": [ebook],
+            "event_bookings": [ebook],
+            "announcements": [ann],
+            "upcoming_count": 2,
+            "total_rooms": 2,
+            "available_rooms": 2,
+            "regFaceExist": true
+        });
+
+        let modals = render_template(&dir, "partials/_booking_modals.html", &ctx).unwrap();
+        assert!(modals.contains("Smart Lab 42"));
+        assert!(modals.contains("Main Auditorium"));
+
+        let manage_room = render_template(&dir, "manageRoom.html", &ctx).unwrap();
+        assert!(manage_room.contains("Smart Lab 42"));
+        assert!(manage_room.contains("/deleteRoom/42"));
+        assert!(!manage_room.contains("/rooms/delete"));
+
+        let manage_rb = render_template(&dir, "manageRBooking.html", &ctx).unwrap();
+        assert!(manage_rb.contains("#701"));
+        assert!(manage_rb.contains("Smart Lab 42"));
+
+        let manage_eb = render_template(&dir, "manageEBooking.html", &ctx).unwrap();
+        assert!(manage_eb.contains("#801"));
+        assert!(manage_eb.contains("Main Auditorium"));
+
+        let home_stud = render_template(&dir, "homeStud.html", &ctx).unwrap();
+        assert!(home_stud.contains("Kiosk Upgrade"));
+        assert!(home_stud.contains("AriaCalendar.mount"));
+    }
+}

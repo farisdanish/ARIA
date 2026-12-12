@@ -54,31 +54,33 @@
           </tr>
           {% endif %}
           {% for r in report %}
+          {% set rep_id = r.report_id|default(r.ReportID) %}
+          {% set rep_room_id = r.room_id|default(r.RoomID) %}
           <tr class="hover:bg-slate-50/70 transition">
-            <td class="px-5 py-4 font-mono font-semibold text-xs text-blue-700">#{{ r.ReportID }}</td>
-            <td class="px-5 py-4 font-bold text-slate-900">{{ r.ReportTitle }}</td>
+            <td class="px-5 py-4 font-mono tabular-nums font-semibold text-xs text-blue-700">#{{ rep_id }}</td>
+            <td class="px-5 py-4 font-bold text-slate-900">{{ r.report_title|default(r.ReportTitle) }}</td>
             <td class="px-5 py-4">
               {% for rm in roomlist %}
-                {% if rm.RoomID == r.RoomID %}
+                {% if (rm.room_id|default(rm.RoomID)) == rep_room_id %}
                 <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                  {{ rm.RoomName }}
+                  {{ rm.room_name|default(rm.RoomName) }}
                 </span>
                 {% endif %}
               {% endfor %}
             </td>
             <td class="px-5 py-4 text-center">
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-                {{ r.totalNumBookings }}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 tabular-nums">
+                {{ r.total_num_bookings|default(r.totalNumBookings) }}
               </span>
             </td>
-            <td class="px-5 py-4 text-center font-mono font-bold text-slate-800 text-xs">
-              {{ r.totalHoursBooked }}h
+            <td class="px-5 py-4 text-center font-mono tabular-nums font-bold text-slate-800 text-xs">
+              {{ r.total_hours_booked|default(r.totalHoursBooked) }}h
             </td>
-            <td class="px-5 py-4 text-xs font-medium text-slate-600">
-              {{ r.MonthYear  }}
+            <td class="px-5 py-4 text-xs font-medium text-slate-600 tabular-nums">
+              {{ r.month_year|default(r.MonthYear) }}
             </td>
             <td class="px-5 py-4 text-right">
-              <form action="/deleteReport/{{ r.ReportID }}" method="POST" class="inline">
+              <form action="/deleteReport/{{ rep_id }}" method="POST" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit"
                         class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200"

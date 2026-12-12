@@ -78,44 +78,55 @@
             {% for st in staff %}{% if st.StaffID == eb.StaffID %}{% set user_name = st.StaffName %}{% set user_id = st.StaffID %}{% endif %}{% endfor %}
           {% endif %}
 
-          {% set room_name = '' %}
-          {% for rm in roomlist %}{% if rm.RoomID == eb.RoomID %}{% set room_name = rm.RoomName %}{% endif %}{% endfor %}
+          {% set ebid = eb.ebook_id|default(eb.EBookID) %}
+          {% set eb_room_id = eb.room_id|default(eb.RoomID) %}
+          {% set eb_stud_id = eb.stud_id|default(eb.StudID) %}
+          {% set eb_staff_id = eb.staff_id|default(eb.StaffID) %}
+          {% set eb_status = eb.ebook_status|default(eb.EbookStatus)|default('Upcoming') %}
+          {% set eb_start = eb.start|default(eb.Start) %}
+          {% set eb_end = eb.end|default(eb.End) %}
+          {% set eb_purpose = eb.purpose|default(eb.Purpose)|default('') %}
+          {% set ns = namespace(room_name='Hall #' ~ eb_room_id) %}
+          {% for rm in roomlist %}{% if (rm.room_id|default(rm.RoomID)) == eb_room_id %}{% set ns.room_name = rm.room_name|default(rm.RoomName) %}{% endif %}{% endfor %}
+          {% set room_name = ns.room_name %}
+          {% set uid = eb_stud_id if eb_stud_id else eb_staff_id if eb_staff_id else user_id %}
 
           <tr class="hover:bg-slate-50/70 transition"
-              x-show="(statusFilter === 'all' || statusFilter === '{{ eb.EbookStatus }}') &&
-                      (!search || '{{ user_name|lower }}'.includes(search.toLowerCase()) || '{{ user_id|lower }}'.includes(search.toLowerCase()) || '{{ room_name|lower }}'.includes(search.toLowerCase()))">
-            <td class="px-5 py-4 font-mono font-semibold text-xs text-slate-500">#{{ eb.EBookID }}</td>
+              x-show="(statusFilter === 'all' || statusFilter === '{{ eb_status }}') &&
+                      (!search || '{{ user_name|lower }}'.includes(search.toLowerCase()) || '{{ uid|default('')|lower }}'.includes(search.toLowerCase()) || '{{ room_name|lower }}'.includes(search.toLowerCase()))">
+            <td class="px-5 py-4 font-mono tabular-nums font-semibold text-xs text-slate-500">#{{ ebid }}</td>
             <td class="px-5 py-4">
-              <div class="font-bold text-slate-900">{{ user_name }}</div>
-              <div class="text-xs text-slate-400 font-mono">{{ 'Student: ' ~ user_id if eb.StudID != None else 'Staff: ' ~ user_id if eb.StaffID != None else '—' }}</div>
+              <div class="font-bold text-slate-900">{{ user_name or uid or '—' }}</div>
+              <div class="text-xs text-slate-400 font-mono">{{ 'Student: ' ~ eb_stud_id if eb_stud_id else 'Staff: ' ~ eb_staff_id if eb_staff_id else '—' }}</div>
             </td>
             <td class="px-5 py-4">
               <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
                 {{ room_name }}
               </span>
             </td>
-            <td class="px-5 py-4 whitespace-nowrap">
+            <td class="px-5 py-4 whitespace-nowrap tabular-nums">
               <div class="font-semibold text-slate-800 text-xs flex items-center gap-1.5">
-                <i class="fa fa-calendar-o text-teal-600"></i> {{ eb.Start }}
+                <i class="fa fa-calendar-o text-teal-600"></i> {{ eb_start }}
               </div>
               <div class="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
-                <i class="fa fa-clock-o"></i> {{ eb.End }}
+                <i class="fa fa-clock-o"></i> {{ eb_end }}
               </div>
             </td>
             <td class="px-5 py-4">
-              <div class="text-xs text-slate-500 truncate max-w-xs" title="{{ eb.Purpose }}">{{ eb.Purpose }}</div>
+              <div class="text-xs text-slate-500 truncate max-w-xs" title="{{ eb_purpose }}">{{ eb_purpose }}</div>
             </td>
             <td class="px-5 py-4">
-              {% set dot_color = 'bg-emerald-500' if eb.EbookStatus == 'Completed' or eb.EbookStatus == 'Ongoing' else 'bg-rose-500' if eb.EbookStatus == 'Cancelled' else 'bg-amber-500' %}
-              {% set badge_color = 'bg-emerald-50 text-emerald-700 border-emerald-200' if eb.EbookStatus == 'Completed' or eb.EbookStatus == 'Ongoing' else 'bg-rose-50 text-rose-700 border-rose-200' if eb.EbookStatus == 'Cancelled' else 'bg-amber-50 text-amber-700 border-amber-200' %}
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border {{ badge_color }}">
-                <span class="w-1.5 h-1.5 rounded-full {{ dot_color }}"></span> {{ eb.EbookStatus }}
+              {% set dot_color = 'bg-emerald-500' if eb_status == 'Completed' or eb_status == 'Ongoing' else 'bg-rose-500' if eb_status == 'Cancelled' else 'bg-amber-500' %}
+              {% set badge_color = 'bg-emerald-50 text-emerald-700 border-emerald-200' if eb_status == 'Completed' or eb_status == 'Ongoing' else 'bg-rose-50 text-rose-700 border-rose-200' if eb_status == 'Cancelled' else 'bg-amber-50 text-amber-700 border-amber-200' %}
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap {{ badge_color }}">
+                <span class="w-1.5 h-1.5 rounded-full {{ dot_color }}"></span> {{ eb_status }}
               </span>
             </td>
             <td class="px-5 py-4 text-right">
-              <form action="/deleteEBook/{{ eb.EBookID }}/" method="POST" class="inline">
+              <form action="/deleteEBook/{{ ebid }}/" method="POST" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit"
+                        aria-label="Delete event booking #{{ ebid }}"
                         class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition border border-rose-200"
                         onclick="return confirm('Permanently delete this event booking record?')">
                   <i class="fa fa-trash-o"></i>
