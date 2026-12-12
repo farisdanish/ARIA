@@ -152,3 +152,21 @@
 <!-- Booking Modals Partial -->
 {% include 'partials/_booking_modals.html' %}
 {% endblock %}
+
+{% block custom_scripts %}
+<script>
+  (function () {
+    function initCalendar() {
+      const root = document.querySelector('[data-aria-calendar-root]');
+      if (root && window.AriaCalendar) {
+        window.AriaCalendar.mount(root);
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initCalendar);
+    } else {
+      initCalendar();
+    }
+  })();
+</script>
+{% endblock %}

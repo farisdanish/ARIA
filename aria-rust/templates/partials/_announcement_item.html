@@ -1,24 +1,27 @@
-<li class="p-4 hover:bg-slate-50 transition border-b border-slate-100 last:border-0"
+{% set aid = announcement.announce_id|default(announcement.AnnounceID) %}
+{% set atitle = announcement.title|default(announcement.Title) %}
+{% set adate = announcement.post_date|default(announcement.PostDate) %}
+<li class="list-none p-4 hover:bg-[#f4f7fb] transition-colors border-b border-[#eef3fb] last:border-0"
     {% if is_last and has_more %}
     hx-get="/announcements/feed?page={{ page + 1 }}{% if search %}&search={{ search }}{% endif %}"
     hx-trigger="revealed"
     hx-swap="afterend"
     {% endif %}>
   <div class="flex items-center justify-between gap-2 mb-1">
-    <span class="inline-flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-      <i class="fa fa-clock-o"></i> {{ announcement.PostDate }}
+    <span class="inline-flex items-center gap-1.5 text-[11px] text-[#4c5a73] font-medium tabular-nums">
+      <i class="fa fa-clock-o text-slate-400" aria-hidden="true"></i> {{ adate }}
     </span>
-    {% if announcement.post_date is defined and announcement.post_date[:10] == curr_date %}
-    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">New</span>
+    {% if adate and adate[:10] == curr_date %}
+    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">New</span>
     {% endif %}
   </div>
-  <h4 class="text-sm font-semibold text-slate-900 leading-snug">
+  <h4 class="text-sm font-semibold text-[#172033] leading-snug">
     <a href="#"
-       class="hover:text-blue-700 transition"
-       hx-get="/announcements/view/{{ announcement.AnnounceID }}"
+       class="hover:text-[#0d4f8c] transition-colors"
+       hx-get="/announcements/view/{{ aid }}"
        hx-target="#ariaAnnouncementModalContent"
-       @click="$dispatch('open-modal', { id: 'announcementModal' })">
-      {{ announcement.Title }}
+       @click.prevent="$dispatch('open-modal', { id: 'announcementModal' })">
+      {{ atitle }}
     </a>
   </h4>
 </li>
