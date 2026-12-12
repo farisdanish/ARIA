@@ -39,11 +39,11 @@ body {
   font-family: "Segoe UI", "Noto Sans", "Helvetica Neue", sans-serif;
 }
 
-a {
+:where(a) {
   color: var(--aria-primary);
 }
 
-a:hover {
+:where(a:hover) {
   color: var(--aria-primary-strong);
 }
 
