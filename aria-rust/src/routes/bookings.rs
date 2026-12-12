@@ -60,6 +60,27 @@ pub async fn calendar_events(
     Ok(Json(events))
 }
 
+pub async fn public_calendar_events(
+    State(state): State<AppState>,
+    Query(params): Query<CalendarEventsQueryParams>,
+) -> Result<Json<Vec<CalendarEventDto>>, AppError> {
+    let guest = crate::domain::auth::AuthenticatedUser {
+        user_id: String::new(),
+        name: String::new(),
+        email: String::new(),
+        role: crate::domain::auth::UserRole::Student,
+        account_status: crate::domain::auth::AccountStatus::Approved,
+    };
+    let query = CalendarEventQuery {
+        start: parse_calendar_datetime_myt(&params.start)?,
+        end: parse_calendar_datetime_myt(&params.end)?,
+        booking_type: CalendarBookingType::parse(params.booking_type.as_deref())?,
+        room_id: params.room_id,
+    };
+    let events = list_calendar_events(&state.db, &guest, &query).await?;
+    Ok(Json(events))
+}
+
 pub async fn list_bookings(
     State(state): State<AppState>,
     auth: AuthUser,

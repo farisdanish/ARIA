@@ -10,7 +10,7 @@
 <section class="bg-white rounded-xl border border-[#dce4ef] shadow-2xs overflow-hidden"
          data-aria-calendar-root
          data-role="{{ calendar_role|default('student') }}"
-         data-endpoint="/api/calendar/events"
+         data-endpoint="{{ calendar_endpoint|default('/api/calendar/events') }}"
          data-initial-booking-type="all"
          data-enable-date-click="{{ calendar_enable_date_click|default('false') }}"
          data-discovery-target="{{ calendar_discovery_target|default('') }}">

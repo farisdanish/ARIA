@@ -53,6 +53,7 @@
       {% set calendar_title = 'Weekly Room Schedule' %}
       {% set calendar_subtitle = 'Real-time campus room allocations & academic events' %}
       {% set calendar_role = 'student' %}
+      {% set calendar_endpoint = '/api/calendar/events' if user.is_authenticated else '/api/public/calendar/events' %}
       {% set calendar_enable_date_click = 'false' %}
       {% include 'partials/_calendar_widget.html' %}
 
