@@ -932,6 +932,7 @@ a:focus-visible {
 }
 
 .fc-theme-modern .aria-fc-event {
+  --fc-event-text-color: currentColor;
   border-radius: 0.45rem;
   border-width: 1px;
   border-left-width: 3px;
@@ -939,6 +940,14 @@ a:focus-visible {
   cursor: pointer;
   overflow: hidden;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.fc-theme-modern .aria-fc-event .fc-event-main,
+.fc-theme-modern .aria-fc-event .fc-event-main-frame,
+.fc-theme-modern .aria-fc-event-inner,
+.fc-theme-modern .aria-fc-event-title,
+.fc-theme-modern .aria-fc-event-meta {
+  color: inherit;
 }
 
 .fc-theme-modern .aria-fc-event:hover {
