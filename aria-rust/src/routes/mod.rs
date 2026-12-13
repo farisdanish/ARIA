@@ -2,6 +2,7 @@ pub mod access_logs;
 pub mod admin_api;
 pub mod auth;
 pub mod bookings;
+pub mod demo;
 pub mod device;
 pub mod health;
 pub mod qr;

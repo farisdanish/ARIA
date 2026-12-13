@@ -28,6 +28,8 @@ pub fn build_router(state: AppState) -> Router {
             "/api/recognize_frame",
             post(routes::device::recognize_frame),
         )
+        .route("/demo/register-frame", post(routes::demo::register_frame))
+        .route("/demo/recognize", post(routes::demo::recognize))
         .layer(DefaultBodyLimit::max(MAX_FRAME_PAYLOAD_BYTES));
 
     Router::new()
@@ -269,6 +271,13 @@ pub fn build_router(state: AppState) -> Router {
         .route("/filter-bookings", get(routes::web::filter_bookings))
         .route("/toast-partial", get(routes::web::toast_partial))
         .route("/demo", get(routes::web::demo_page))
+        .route("/demo/session", post(routes::demo::create_session))
+        .route("/demo/status", get(routes::demo::session_status))
+        .route(
+            "/demo/register-complete",
+            post(routes::demo::register_complete),
+        )
+        .route("/demo/reset", post(routes::demo::reset_session))
         .route("/profile", get(routes::web::profile_page))
         .route("/settings", get(routes::web::profile_page))
         .route(

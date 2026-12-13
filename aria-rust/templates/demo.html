@@ -258,7 +258,7 @@ document.addEventListener("DOMContentLoaded", () => {
         sampleCount: {{ demo_sample_count|default(0)|tojson }} || 0,
         required: {{ demo_required_samples|default(5)|tojson }} || 5,
         frameIntervalMs: {{ demo_frame_interval_ms|default(600)|tojson }} || 600,
-        expiresAt: {{ (demo_guest.ExpiresAt.isoformat() if demo_guest and demo_guest.ExpiresAt else None)|tojson }},
+        expiresAt: {{ demo_expires_at|default(none)|tojson }},
         pollTimer: null,
         lastCaptureAt: 0,
         streamReady: false,

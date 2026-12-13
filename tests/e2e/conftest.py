@@ -23,10 +23,13 @@ def _resolve_rust_binary(name: str) -> Path:
     env_key = f"E2E_{name.upper().replace('-', '_')}_BIN"
     if env_val := os.environ.get(env_key):
         return Path(env_val)
-    for profile in ("release", "debug"):
-        candidate = RUST_DIR / "target" / profile / name
-        if candidate.is_file():
-            return candidate
+    candidates = [
+        RUST_DIR / "target" / profile / name
+        for profile in ("debug", "release")
+        if (RUST_DIR / "target" / profile / name).is_file()
+    ]
+    if candidates:
+        return max(candidates, key=lambda p: p.stat().st_mtime)
     subprocess.run(
         ["cargo", "build", "--locked", "--bin", name],
         cwd=RUST_DIR,

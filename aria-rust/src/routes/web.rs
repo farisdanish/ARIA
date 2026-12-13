@@ -627,13 +627,18 @@ pub async fn toast_partial(
     )
 }
 pub async fn demo_page(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
-    let sess = load_web_session(&s, &jar).await.ok().flatten();
+    let (sess_res, demo_state) = tokio::join!(
+        load_web_session(&s, &jar),
+        crate::routes::demo::load_demo_state_for_page(&s, &jar),
+    );
+    let sess = sess_res.ok().flatten();
     let mut ctx = base_ctx("/demo", sess.as_ref().map(|x| &x.user));
-    ctx["demo_state"] = json!("no_session");
-    ctx["demo_sample_count"] = json!(0);
-    ctx["demo_required_samples"] = json!(5);
-    ctx["demo_frame_interval_ms"] = json!(600);
+    ctx["demo_state"] = json!(demo_state.demo_state);
+    ctx["demo_sample_count"] = json!(demo_state.sample_count);
+    ctx["demo_required_samples"] = json!(crate::routes::demo::DEMO_REQUIRED_SAMPLES);
+    ctx["demo_frame_interval_ms"] = json!(crate::routes::demo::DEMO_FRAME_INTERVAL_MS);
     ctx["demo_guest"] = json!(null);
+    ctx["demo_expires_at"] = json!(demo_state.expires_at);
     Ok(
         render_page_for_session(&s, &jar, sess.as_ref(), "demo.html", ctx)
             .await?

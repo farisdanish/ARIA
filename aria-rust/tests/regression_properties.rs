@@ -434,3 +434,44 @@ fn prop_demo_template_never_renders_null_demo_state() {
     assert!(html.contains(r#"demoState: "no_session""#));
     assert!(!html.contains("demoState: null"));
 }
+
+/// Regression test: all `/demo/*` endpoints are wired in the router (never 404).
+#[tokio::test]
+async fn prop_demo_api_routes_are_wired_and_reject_missing_cookie() {
+    use aria_rust::{build_router, config::AppConfig, state::AppState};
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+    };
+    use sqlx::postgres::PgPoolOptions;
+    use tower::ServiceExt;
+
+    let db = PgPoolOptions::new()
+        .connect_lazy("postgres://invalid:invalid@127.0.0.1:1/nonexistent")
+        .unwrap();
+    let valkey = redis::Client::open("redis://127.0.0.1:6379/0").unwrap();
+    let app = build_router(AppState::from_config(db, valkey, AppConfig::default()));
+
+    for (method, uri, body) in [
+        ("GET", "/demo/status", Body::empty()),
+        ("POST", "/demo/register-complete", Body::empty()),
+        (
+            "POST",
+            "/demo/register-frame",
+            Body::from(r#"{"image":"abc"}"#),
+        ),
+        ("POST", "/demo/recognize", Body::from(r#"{"image":"abc"}"#)),
+    ] {
+        let mut req = Request::builder().method(method).uri(uri);
+        if method == "POST" {
+            req = req.header("content-type", "application/json");
+        }
+        let resp = app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
+        assert_eq!(
+            resp.status(),
+            StatusCode::UNAUTHORIZED,
+            "{method} {uri} returned {} instead of 401",
+            resp.status()
+        );
+    }
+}

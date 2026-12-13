@@ -43,7 +43,7 @@ fn route_bucket(path: &str) -> (&'static str, u64, u64) {
     } else if path == "/process_scanner_frame" {
         ("face_enroll", 30, 60)
     } else if path.starts_with("/demo/") {
-        ("demo", 10, 60)
+        ("demo", 60, 60)
     } else {
         ("default", 120, 60)
     }
@@ -65,6 +65,7 @@ pub async fn enforce_rate_limit(
         || path == "/health/ready"
         || path == "/metrics"
         || path == "/api/ui/pulse"
+        || path == "/demo/status"
         || path.starts_with("/static/")
     {
         return next.run(req).await;
