@@ -628,15 +628,17 @@ pub async fn toast_partial(
 }
 pub async fn demo_page(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
     let sess = load_web_session(&s, &jar).await.ok().flatten();
-    Ok(render_page_for_session(
-        &s,
-        &jar,
-        sess.as_ref(),
-        "demo.html",
-        base_ctx("/demo", sess.as_ref().map(|x| &x.user)),
+    let mut ctx = base_ctx("/demo", sess.as_ref().map(|x| &x.user));
+    ctx["demo_state"] = json!("no_session");
+    ctx["demo_sample_count"] = json!(0);
+    ctx["demo_required_samples"] = json!(5);
+    ctx["demo_frame_interval_ms"] = json!(600);
+    ctx["demo_guest"] = json!(null);
+    Ok(
+        render_page_for_session(&s, &jar, sess.as_ref(), "demo.html", ctx)
+            .await?
+            .into_response(),
     )
-    .await?
-    .into_response())
 }
 pub async fn profile_page(State(s): State<AppState>, jar: CookieJar) -> Result<Response, AppError> {
     let Some(sess) = load_web_session(&s, &jar).await? else {

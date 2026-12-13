@@ -419,3 +419,18 @@ fn prop_python_services_no_blind_except_and_executable_shebangs() {
         }
     }
 }
+
+/// Regression test: `/demo` template must always initialize `demoState` as a non-null string.
+#[test]
+fn prop_demo_template_never_renders_null_demo_state() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
+    let env = build_shared_template_env(&dir);
+    let ctx = json!({
+        "user": { "is_authenticated": false },
+        "current_path": "/demo",
+        "curr_date": "13-12-2026"
+    });
+    let html = render_from_env(&env, "demo.html", &ctx, "tok", &[]).unwrap();
+    assert!(html.contains(r#"demoState: "no_session""#));
+    assert!(!html.contains("demoState: null"));
+}
