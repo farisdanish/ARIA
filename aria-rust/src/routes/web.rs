@@ -207,15 +207,20 @@ pub async fn staff_register_get(State(state): State<AppState>) -> Result<Respons
     .into_response())
 }
 
-pub async fn student_dashboard(
-    State(state): State<AppState>,
+async fn portal_dashboard(
+    state: AppState,
     jar: CookieJar,
+    expected_role: UserRole,
+    path: &str,
+    template: &str,
 ) -> Result<Response, AppError> {
     let Some(sess) = load_web_session(&state, &jar).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
-    if sess.user.role != UserRole::Student {
-        return Err(AppError::Forbidden("Student role required".to_string()));
+    if sess.user.role != expected_role {
+        return Err(AppError::Forbidden(format!(
+            "{expected_role:?} role required"
+        )));
     }
     let (rooms_res, ann_res, rb_res, eb_res, face_res) = tokio::join!(
         list_rooms_with_status(&state.db, None, now_myt()),
@@ -241,7 +246,7 @@ pub async fn student_dashboard(
             .iter()
             .filter(|b| b.ebook_status == BookingStatus::Upcoming)
             .count();
-    let mut ctx = base_ctx("/homeStud", Some(&sess.user));
+    let mut ctx = base_ctx(path, Some(&sess.user));
     ctx["rooms"] = json!(rooms);
     ctx["roomlist"] = json!(rooms);
     ctx["announcements"] = json!(announcements);
@@ -253,62 +258,24 @@ pub async fn student_dashboard(
     ctx["upcoming_count"] = json!(upcoming_count);
     ctx["total_rooms"] = json!(rooms.len());
     Ok(
-        render_page_for_session(&state, &jar, Some(&sess), "homeStud.html", ctx)
+        render_page_for_session(&state, &jar, Some(&sess), template, ctx)
             .await?
             .into_response(),
     )
+}
+
+pub async fn student_dashboard(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> Result<Response, AppError> {
+    portal_dashboard(state, jar, UserRole::Student, "/homeStud", "homeStud.html").await
 }
 
 pub async fn staff_dashboard(
     State(state): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    let Some(sess) = load_web_session(&state, &jar).await? else {
-        return Ok(Redirect::to("/login").into_response());
-    };
-    if sess.user.role != UserRole::Staff {
-        return Err(AppError::Forbidden("Staff role required".to_string()));
-    }
-    let (rooms_res, ann_res, rb_res, eb_res, face_res) = tokio::join!(
-        list_rooms_with_status(&state.db, None, now_myt()),
-        list_announcements(&state.db),
-        list_room_bookings(&state.db, &sess.user),
-        list_event_bookings(&state.db, &sess.user),
-        sqlx::query_scalar::<_, bool>(
-            r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
-        )
-        .bind(&sess.user.user_id)
-        .fetch_one(&state.db),
-    );
-    let rooms = rooms_res.unwrap_or_default();
-    let announcements = ann_res.unwrap_or_default();
-    let rbookings = rb_res.unwrap_or_default();
-    let ebookings = eb_res.unwrap_or_default();
-    let reg_face_exist = face_res.unwrap_or(false);
-    let upcoming_count = rbookings
-        .iter()
-        .filter(|b| b.rbook_status == BookingStatus::Upcoming)
-        .count()
-        + ebookings
-            .iter()
-            .filter(|b| b.ebook_status == BookingStatus::Upcoming)
-            .count();
-    let mut ctx = base_ctx("/homeStaff", Some(&sess.user));
-    ctx["rooms"] = json!(rooms);
-    ctx["roomlist"] = json!(rooms);
-    ctx["announcements"] = json!(announcements);
-    ctx["rbookings"] = json!(rbookings);
-    ctx["ebookings"] = json!(ebookings);
-    ctx["roombookings"] = json!(rbookings);
-    ctx["eventbookings"] = json!(ebookings);
-    ctx["regFaceExist"] = json!(reg_face_exist);
-    ctx["upcoming_count"] = json!(upcoming_count);
-    ctx["total_rooms"] = json!(rooms.len());
-    Ok(
-        render_page_for_session(&state, &jar, Some(&sess), "homeStaff.html", ctx)
-            .await?
-            .into_response(),
-    )
+    portal_dashboard(state, jar, UserRole::Staff, "/homeStaff", "homeStaff.html").await
 }
 
 pub async fn my_bookings(
