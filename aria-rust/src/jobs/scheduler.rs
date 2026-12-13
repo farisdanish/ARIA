@@ -177,7 +177,7 @@ pub async fn cleanup_expired_guests_once(state: &AppState) -> Result<usize, AppE
         FROM guest_user
         WHERE "ExpiresAt" IS NULL
            OR "ExpiresAt" < $1
-           OR "Status" = 'expired'::guest_user_status
+           OR "Status"::text = 'expired'
         "#,
     )
     .bind(now)

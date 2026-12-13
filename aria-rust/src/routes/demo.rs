@@ -158,7 +158,7 @@ pub async fn create_session(
 ) -> Result<Response, AppError> {
     let now = now_myt();
     let active_count: i64 = sqlx::query_scalar(
-        r#"SELECT COUNT(*) FROM guest_user WHERE "ExpiresAt" > $1 AND "Status" != 'expired'::guest_user_status"#,
+        r#"SELECT COUNT(*) FROM guest_user WHERE "ExpiresAt" > $1 AND "Status"::text != 'expired'"#,
     )
     .bind(now)
     .fetch_one(&state.db)
@@ -180,7 +180,7 @@ pub async fn create_session(
     sqlx::query(
         r#"
         INSERT INTO guest_user ("GuestID", "TokenHash", "CreatedAt", "ExpiresAt", "Status")
-        VALUES ($1, $2, $3, $4, 'pending'::guest_user_status)
+        VALUES ($1, $2, $3, $4, 'pending')
         "#,
     )
     .bind(&guest_id)
@@ -342,12 +342,10 @@ pub async fn register_frame(
         .await?;
     }
 
-    sqlx::query(
-        r#"UPDATE guest_user SET "Status" = 'enrolling'::guest_user_status WHERE "GuestID" = $1"#,
-    )
-    .bind(&guest.guest_id)
-    .execute(&state.db)
-    .await?;
+    sqlx::query(r#"UPDATE guest_user SET "Status" = 'enrolling' WHERE "GuestID" = $1"#)
+        .bind(&guest.guest_id)
+        .execute(&state.db)
+        .await?;
 
     Ok(Json(json!({
         "sample_count": embeddings.len(),
@@ -379,12 +377,10 @@ pub async fn register_complete(
             .into_response());
     }
 
-    sqlx::query(
-        r#"UPDATE guest_user SET "Status" = 'ready'::guest_user_status WHERE "GuestID" = $1"#,
-    )
-    .bind(&guest.guest_id)
-    .execute(&state.db)
-    .await?;
+    sqlx::query(r#"UPDATE guest_user SET "Status" = 'ready' WHERE "GuestID" = $1"#)
+        .bind(&guest.guest_id)
+        .execute(&state.db)
+        .await?;
 
     record_demo_log(
         &state,
