@@ -74,7 +74,7 @@ pub async fn enforce_rate_limit(
     let (bucket, limit, window_secs) = route_bucket(path);
     let key = format!("aria:rl:{bucket}:{ip}");
 
-    if let Ok(mut conn) = state.valkey.get_multiplexed_async_connection().await {
+    if let Ok(mut conn) = state.valkey_conn().await {
         let count: redis::RedisResult<u64> =
             redis::cmd("INCR").arg(&key).query_async(&mut conn).await;
         if let Ok(current) = count {

@@ -51,8 +51,7 @@ pub async fn revoke_user_sessions(
     user_id: &str,
 ) -> Result<(), AppError> {
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
 
@@ -81,8 +80,7 @@ pub async fn push_flash(
         return Ok(());
     };
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
     let payload = serde_json::to_string(&(category, message))
@@ -102,8 +100,7 @@ pub async fn pop_flashes(
         return Ok(Vec::new());
     };
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
     let key = flash_key(cookie.value());
@@ -136,8 +133,7 @@ pub async fn set_web_session(
         .map_err(|e| AppError::Internal(format!("serialize web session: {e}")))?;
 
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
     let sess_key = web_session_key(&token);
@@ -171,8 +167,7 @@ pub async fn load_web_session(
     }
 
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
     let raw: Option<String> = conn
@@ -193,8 +188,7 @@ pub async fn load_web_session(
 pub async fn clear_web_session(state: &AppState, jar: CookieJar) -> Result<CookieJar, AppError> {
     if let Some(cookie) = jar.get(WEB_SESSION_COOKIE) {
         let mut conn = state
-            .valkey
-            .get_multiplexed_async_connection()
+            .valkey_conn()
             .await
             .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
         let _: redis::RedisResult<i64> = conn.del(web_session_key(cookie.value())).await;

@@ -462,8 +462,7 @@ pub async fn get_door_status(
 ) -> Result<Json<DoorStatusResponse>, AppError> {
     device.ensure_room(room_id)?;
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
 

@@ -247,8 +247,7 @@ pub async fn recover_pending_entries_once(
     min_idle_ms: u64,
 ) -> Result<usize, AppError> {
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
 
@@ -297,7 +296,7 @@ pub async fn run_worker_loop(state: AppState, mut shutdown_rx: watch::Receiver<b
         }
         ticks = ticks.wrapping_add(1);
 
-        let Ok(mut conn) = state.valkey.get_multiplexed_async_connection().await else {
+        let Ok(mut conn) = state.valkey_conn().await else {
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_secs(2)) => continue,
                 _ = shutdown_rx.changed() => break,

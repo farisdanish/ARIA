@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use minijinja::{Environment, Value, path_loader, value::Kwargs};
+use minijinja::{Environment, State as TemplateState, Value, path_loader, value::Kwargs};
 use serde::Serialize;
 
 use crate::error::AppError;
@@ -62,37 +62,73 @@ fn url_for(endpoint: &str, kwargs: Kwargs) -> String {
     }
 }
 
-/// Build a MiniJinja environment pointing at `templates_dir` with per-request CSRF and flash state.
-pub fn build_template_env(
-    templates_dir: &Path,
-    csrf_token_val: String,
-    flashes: Vec<(String, String)>,
-) -> Environment<'static> {
+const CTX_CSRF_KEY: &str = "_aria_csrf_token";
+const CTX_FLASHES_KEY: &str = "_aria_flashes";
+
+/// Build a shared MiniJinja environment pointing at `templates_dir`.
+/// Compiled templates are cached in memory by MiniJinja; per-request CSRF and flashes
+/// are read from the render context so the environment can be reused safely across requests.
+pub fn build_shared_template_env(templates_dir: &Path) -> Environment<'static> {
     let mut env = Environment::new();
     env.set_loader(path_loader(templates_dir));
     env.add_function("url_for", url_for);
-    env.add_function("get_flashed_messages", move |kwargs: Kwargs| -> Value {
-        let with_categories: bool = kwargs.get("with_categories").unwrap_or(false);
-        if with_categories {
-            let pairs: Vec<Value> = flashes
-                .iter()
-                .map(|(cat, msg)| {
-                    Value::from(vec![Value::from(cat.as_str()), Value::from(msg.as_str())])
+    env.add_function(
+        "get_flashed_messages",
+        |state: &TemplateState, kwargs: Kwargs| -> Value {
+            let with_categories: bool = kwargs.get("with_categories").unwrap_or(false);
+            let Some(raw) = state.lookup(CTX_FLASHES_KEY) else {
+                return Value::from(Vec::<Value>::new());
+            };
+            let Ok(iter) = raw.try_iter() else {
+                return Value::from(Vec::<Value>::new());
+            };
+            let items: Vec<Value> = iter
+                .filter_map(|pair| {
+                    let cat = pair.get_item_by_index(0).ok()?;
+                    let msg = pair.get_item_by_index(1).ok()?;
+                    if with_categories {
+                        Some(Value::from(vec![cat, msg]))
+                    } else {
+                        Some(msg)
+                    }
                 })
                 .collect();
-            Value::from(pairs)
-        } else {
-            let msgs: Vec<Value> = flashes
-                .iter()
-                .map(|(_, msg)| Value::from(msg.as_str()))
-                .collect();
-            Value::from(msgs)
-        }
+            Value::from(items)
+        },
+    );
+    env.add_function("csrf_token", |state: &TemplateState| -> String {
+        state
+            .lookup(CTX_CSRF_KEY)
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default()
     });
-    env.add_function("csrf_token", move || -> String { csrf_token_val.clone() });
     env.add_global("aria_ui_enabled", Value::from(true));
     env.add_global("aria_ui_phase", Value::from("all"));
     env
+}
+
+/// Render a template using a shared pre-built `Environment` with per-request CSRF and flashes.
+pub fn render_from_env<S: Serialize>(
+    env: &Environment<'static>,
+    name: &str,
+    ctx: S,
+    csrf_token_val: &str,
+    flashes: &[(String, String)],
+) -> Result<String, AppError> {
+    let mut ctx_val = serde_json::to_value(ctx)
+        .map_err(|e| AppError::Internal(format!("template context error ({name}): {e}")))?;
+    if let Some(map) = ctx_val.as_object_mut() {
+        map.insert(
+            CTX_CSRF_KEY.to_string(),
+            serde_json::Value::String(csrf_token_val.to_string()),
+        );
+        map.insert(CTX_FLASHES_KEY.to_string(), serde_json::json!(flashes));
+    }
+    let tmpl = env
+        .get_template(name)
+        .map_err(|e| AppError::Internal(format!("template load error ({name}): {e}")))?;
+    tmpl.render(ctx_val)
+        .map_err(|e| AppError::Internal(format!("template render error ({name}): {e}")))
 }
 
 /// Render a template by name using `templates_dir`, a serializable context, CSRF token, and flashes.
@@ -103,12 +139,8 @@ pub fn render_template_with_request<S: Serialize>(
     csrf_token_val: &str,
     flashes: &[(String, String)],
 ) -> Result<String, AppError> {
-    let env = build_template_env(templates_dir, csrf_token_val.to_string(), flashes.to_vec());
-    let tmpl = env
-        .get_template(name)
-        .map_err(|e| AppError::Internal(format!("template load error ({name}): {e}")))?;
-    tmpl.render(ctx)
-        .map_err(|e| AppError::Internal(format!("template render error ({name}): {e}")))
+    let env = build_shared_template_env(templates_dir);
+    render_from_env(&env, name, ctx, csrf_token_val, flashes)
 }
 
 /// Render a template by name using `templates_dir` and a serializable context.
@@ -217,5 +249,32 @@ mod tests {
         let home_stud = render_template(&dir, "homeStud.html", &ctx).unwrap();
         assert!(home_stud.contains("Kiosk Upgrade"));
         assert!(home_stud.contains("AriaCalendar.mount"));
+    }
+
+    #[test]
+    fn shared_template_env_isolates_csrf_and_flashes_per_request() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
+        let env = build_shared_template_env(&dir);
+        let ctx = json!({
+            "user": { "is_authenticated": false },
+            "current_path": "/login",
+            "curr_date": "13-12-2026"
+        });
+
+        let first = render_from_env(
+            &env,
+            "login.html",
+            &ctx,
+            "csrf-token-alpha",
+            &[("error".to_string(), "First flash".to_string())],
+        )
+        .unwrap();
+        assert!(first.contains("csrf-token-alpha"));
+        assert!(first.contains("First flash"));
+
+        let second = render_from_env(&env, "login.html", &ctx, "csrf-token-beta", &[]).unwrap();
+        assert!(second.contains("csrf-token-beta"));
+        assert!(!second.contains("csrf-token-alpha"));
+        assert!(!second.contains("First flash"));
     }
 }

@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::Path;
 
 use axum::{
     Form, Json,
@@ -28,11 +27,11 @@ use crate::{
     },
     routes::device::set_door_unlock_pulse,
     state::AppState,
-    templates::{render_template, render_template_with_request},
+    templates::render_from_env,
 };
 
 fn render_page(state: &AppState, name: &str, ctx: Value) -> Result<Html<String>, AppError> {
-    let html = render_template(Path::new(&state.config.templates_dir), name, ctx)?;
+    let html = render_from_env(&state.templates, name, ctx, "", &[])?;
     Ok(Html(html))
 }
 
@@ -45,13 +44,7 @@ async fn render_page_for_session(
 ) -> Result<Html<String>, AppError> {
     let csrf = sess.map(|s| s.csrf_token.as_str()).unwrap_or("");
     let flashes = pop_flashes(state, jar).await.unwrap_or_default();
-    let html = render_template_with_request(
-        Path::new(&state.config.templates_dir),
-        name,
-        ctx,
-        csrf,
-        &flashes,
-    )?;
+    let html = render_from_env(&state.templates, name, ctx, csrf, &flashes)?;
     Ok(Html(html))
 }
 
@@ -89,11 +82,14 @@ pub async fn public_home(
     State(state): State<AppState>,
     jar: CookieJar,
 ) -> Result<Response, AppError> {
-    let sess = load_web_session(&state, &jar).await.ok().flatten();
-    let rooms = list_rooms_with_status(&state.db, None, now_myt())
-        .await
-        .unwrap_or_default();
-    let announcements = list_announcements(&state.db).await.unwrap_or_default();
+    let (sess_res, rooms_res, ann_res) = tokio::join!(
+        load_web_session(&state, &jar),
+        list_rooms_with_status(&state.db, None, now_myt()),
+        list_announcements(&state.db),
+    );
+    let sess = sess_res.ok().flatten();
+    let rooms = rooms_res.unwrap_or_default();
+    let announcements = ann_res.unwrap_or_default();
     let available_rooms = rooms
         .iter()
         .filter(|r| r.room_status == RoomStatus::Available)
@@ -221,23 +217,22 @@ pub async fn student_dashboard(
     if sess.user.role != UserRole::Student {
         return Err(AppError::Forbidden("Student role required".to_string()));
     }
-    let rooms = list_rooms_with_status(&state.db, None, now_myt())
-        .await
-        .unwrap_or_default();
-    let announcements = list_announcements(&state.db).await.unwrap_or_default();
-    let rbookings = list_room_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let ebookings = list_event_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let reg_face_exist: bool = sqlx::query_scalar(
-        r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
-    )
-    .bind(&sess.user.user_id)
-    .fetch_one(&state.db)
-    .await
-    .unwrap_or(false);
+    let (rooms_res, ann_res, rb_res, eb_res, face_res) = tokio::join!(
+        list_rooms_with_status(&state.db, None, now_myt()),
+        list_announcements(&state.db),
+        list_room_bookings(&state.db, &sess.user),
+        list_event_bookings(&state.db, &sess.user),
+        sqlx::query_scalar::<_, bool>(
+            r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
+        )
+        .bind(&sess.user.user_id)
+        .fetch_one(&state.db),
+    );
+    let rooms = rooms_res.unwrap_or_default();
+    let announcements = ann_res.unwrap_or_default();
+    let rbookings = rb_res.unwrap_or_default();
+    let ebookings = eb_res.unwrap_or_default();
+    let reg_face_exist = face_res.unwrap_or(false);
     let upcoming_count = rbookings
         .iter()
         .filter(|b| b.rbook_status == BookingStatus::Upcoming)
@@ -274,23 +269,22 @@ pub async fn staff_dashboard(
     if sess.user.role != UserRole::Staff {
         return Err(AppError::Forbidden("Staff role required".to_string()));
     }
-    let rooms = list_rooms_with_status(&state.db, None, now_myt())
-        .await
-        .unwrap_or_default();
-    let announcements = list_announcements(&state.db).await.unwrap_or_default();
-    let rbookings = list_room_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let ebookings = list_event_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let reg_face_exist: bool = sqlx::query_scalar(
-        r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
-    )
-    .bind(&sess.user.user_id)
-    .fetch_one(&state.db)
-    .await
-    .unwrap_or(false);
+    let (rooms_res, ann_res, rb_res, eb_res, face_res) = tokio::join!(
+        list_rooms_with_status(&state.db, None, now_myt()),
+        list_announcements(&state.db),
+        list_room_bookings(&state.db, &sess.user),
+        list_event_bookings(&state.db, &sess.user),
+        sqlx::query_scalar::<_, bool>(
+            r#"SELECT EXISTS(SELECT 1 FROM registeredfaces WHERE "StudID" = $1 OR "StaffID" = $1)"#,
+        )
+        .bind(&sess.user.user_id)
+        .fetch_one(&state.db),
+    );
+    let rooms = rooms_res.unwrap_or_default();
+    let announcements = ann_res.unwrap_or_default();
+    let rbookings = rb_res.unwrap_or_default();
+    let ebookings = eb_res.unwrap_or_default();
+    let reg_face_exist = face_res.unwrap_or(false);
     let upcoming_count = rbookings
         .iter()
         .filter(|b| b.rbook_status == BookingStatus::Upcoming)
@@ -324,15 +318,14 @@ pub async fn my_bookings(
     let Some(sess) = load_web_session(&state, &jar).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
-    let rbookings = list_room_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let ebookings = list_event_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let rooms = list_rooms_with_status(&state.db, None, now_myt())
-        .await
-        .unwrap_or_default();
+    let (rb_res, eb_res, rooms_res) = tokio::join!(
+        list_room_bookings(&state.db, &sess.user),
+        list_event_bookings(&state.db, &sess.user),
+        list_rooms_with_status(&state.db, None, now_myt()),
+    );
+    let rbookings = rb_res.unwrap_or_default();
+    let ebookings = eb_res.unwrap_or_default();
+    let rooms = rooms_res.unwrap_or_default();
     let mut ctx = base_ctx("/MyBookings", Some(&sess.user));
     ctx["rbookings"] = json!(rbookings);
     ctx["ebookings"] = json!(ebookings);
@@ -359,17 +352,18 @@ pub async fn admin_dashboard(
     if sess.user.role != UserRole::Admin {
         return Err(AppError::Forbidden("admin role required".to_string()));
     }
-    let rooms = list_rooms_with_status(&state.db, None, now_myt())
-        .await
-        .unwrap_or_default();
-    let announcements = list_announcements(&state.db).await.unwrap_or_default();
-    let rbookings = list_room_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let ebookings = list_event_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let logs = list_access_logs(&state.db).await.unwrap_or_default();
+    let (rooms_res, ann_res, rb_res, eb_res, logs_res) = tokio::join!(
+        list_rooms_with_status(&state.db, None, now_myt()),
+        list_announcements(&state.db),
+        list_room_bookings(&state.db, &sess.user),
+        list_event_bookings(&state.db, &sess.user),
+        list_access_logs(&state.db),
+    );
+    let rooms = rooms_res.unwrap_or_default();
+    let announcements = ann_res.unwrap_or_default();
+    let rbookings = rb_res.unwrap_or_default();
+    let ebookings = eb_res.unwrap_or_default();
+    let logs = logs_res.unwrap_or_default();
     let available_rooms_count = rooms
         .iter()
         .filter(|r| format!("{:?}", r.room_status) != "Maintenance")
@@ -421,15 +415,19 @@ pub async fn admin_page_with_data(
     if sess.user.role != UserRole::Admin {
         return Err(AppError::Forbidden("admin role required".to_string()));
     }
-    let rooms = list_rooms_with_status(&state.db, None, now_myt())
-        .await
-        .unwrap_or_default();
-    let rbookings = list_room_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
-    let ebookings = list_event_bookings(&state.db, &sess.user)
-        .await
-        .unwrap_or_default();
+    let (rooms_res, rb_res, eb_res, ann_res, logs_res, fb_res, rep_res, demo_res) = tokio::join!(
+        list_rooms_with_status(&state.db, None, now_myt()),
+        list_room_bookings(&state.db, &sess.user),
+        list_event_bookings(&state.db, &sess.user),
+        list_announcements(&state.db),
+        list_access_logs(&state.db),
+        list_feedback(&state.db),
+        list_reports(&state.db),
+        list_demo_visit_logs(&state.db),
+    );
+    let rooms = rooms_res.unwrap_or_default();
+    let rbookings = rb_res.unwrap_or_default();
+    let ebookings = eb_res.unwrap_or_default();
     let mut ctx = base_ctx(path, Some(&sess.user));
     ctx["rooms"] = json!(rooms);
     ctx["rbookings"] = json!(rbookings);
@@ -438,11 +436,11 @@ pub async fn admin_page_with_data(
     ctx["eventbookings"] = json!(ebookings);
     ctx["room_bookings"] = json!(rbookings);
     ctx["event_bookings"] = json!(ebookings);
-    ctx["announcements"] = json!(list_announcements(&state.db).await.unwrap_or_default());
-    ctx["logs"] = json!(list_access_logs(&state.db).await.unwrap_or_default());
-    ctx["feedbacks"] = json!(list_feedback(&state.db).await.unwrap_or_default());
-    ctx["reports"] = json!(list_reports(&state.db).await.unwrap_or_default());
-    ctx["demo_logs"] = json!(list_demo_visit_logs(&state.db).await.unwrap_or_default());
+    ctx["announcements"] = json!(ann_res.unwrap_or_default());
+    ctx["logs"] = json!(logs_res.unwrap_or_default());
+    ctx["feedbacks"] = json!(fb_res.unwrap_or_default());
+    ctx["reports"] = json!(rep_res.unwrap_or_default());
+    ctx["demo_logs"] = json!(demo_res.unwrap_or_default());
     Ok(
         render_page_for_session(state, jar, Some(&sess), template, ctx)
             .await?

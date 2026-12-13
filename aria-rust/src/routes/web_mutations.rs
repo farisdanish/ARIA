@@ -883,7 +883,7 @@ pub async fn process_scanner_frame_post(
     match req.send().await {
         Ok(resp) if resp.status().is_success() => {
             let mut count: i64 = 1;
-            if let Ok(mut conn) = state.valkey.get_multiplexed_async_connection().await {
+            if let Ok(mut conn) = state.valkey_conn().await {
                 if let Ok(next_count) = conn.incr::<_, _, i64>(&count_key, 1).await {
                     count = next_count;
                     let _: redis::RedisResult<bool> = conn.expire(&count_key, 600).await;
@@ -925,12 +925,11 @@ pub async fn process_scanner_frame_post(
                 .into_response())
         }
         Ok(resp) if resp.status().is_client_error() => {
-            let current: i64 =
-                if let Ok(mut conn) = state.valkey.get_multiplexed_async_connection().await {
-                    conn.get(&count_key).await.unwrap_or(0)
-                } else {
-                    0
-                };
+            let current: i64 = if let Ok(mut conn) = state.valkey_conn().await {
+                conn.get(&count_key).await.unwrap_or(0)
+            } else {
+                0
+            };
             Ok((
                 StatusCode::OK,
                 Json(serde_json::json!({

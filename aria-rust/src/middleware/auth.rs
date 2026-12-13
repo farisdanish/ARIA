@@ -57,8 +57,7 @@ pub async fn create_session(
         .map_err(|e| AppError::Internal(format!("failed to serialize session: {e}")))?;
 
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey connection error: {e}")))?;
 
@@ -77,8 +76,7 @@ pub async fn create_session(
 pub async fn revoke_session(state: &AppState, token: &str) -> Result<(), AppError> {
     let key = session_key(token);
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey connection error: {e}")))?;
 
@@ -95,8 +93,7 @@ async fn load_session_user(
 ) -> Result<Option<AuthenticatedUser>, AppError> {
     let key = session_key(token);
     let mut conn = state
-        .valkey
-        .get_multiplexed_async_connection()
+        .valkey_conn()
         .await
         .map_err(|e| AppError::Internal(format!("valkey connection error: {e}")))?;
 
