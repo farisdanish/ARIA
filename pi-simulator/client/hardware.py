@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 # Try to import RPi.GPIO, but handle gracefully if not on Raspberry Pi
 try:
-    import RPi.GPIO as GPIO
+    from RPi import GPIO
     GPIO_AVAILABLE = True
 except ImportError:
     GPIO_AVAILABLE = False
@@ -18,7 +18,7 @@ except ImportError:
 class DoorController:
     """Controller for door lock/unlock via GPIO relay."""
     
-    def __init__(self, gpio_pin: int = None, unlock_duration: int = None):
+    def __init__(self, gpio_pin: int | None = None, unlock_duration: int | None = None):
         """
         Initialize door controller.
         
@@ -51,8 +51,8 @@ class DoorController:
             self.unlock_time = time.time()
             logger.info("Door unlocked")
             return True
-        except Exception as e:
-            logger.error(f"Error unlocking door: {str(e)}")
+        except (OSError, RuntimeError) as e:
+            logger.error(f"Error unlocking door: {e!s}")
             return False
     
     def lock(self) -> bool:
@@ -64,8 +64,8 @@ class DoorController:
             self.unlock_time = None
             logger.info("Door locked")
             return True
-        except Exception as e:
-            logger.error(f"Error locking door: {str(e)}")
+        except (OSError, RuntimeError) as e:
+            logger.error(f"Error locking door: {e!s}")
             return False
     
     def should_lock(self) -> bool:
@@ -82,6 +82,6 @@ class DoorController:
             try:
                 GPIO.cleanup()
                 logger.info("GPIO cleaned up")
-            except Exception as e:
-                logger.error(f"Error cleaning up GPIO: {str(e)}")
+            except (OSError, RuntimeError) as e:
+                logger.error(f"Error cleaning up GPIO: {e!s}")
 

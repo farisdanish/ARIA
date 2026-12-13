@@ -250,8 +250,8 @@ def main():
             
     except KeyboardInterrupt:
         logger.info("\nApplication stopped by user")
-    except Exception as e:
-        logger.error(f"Unexpected error: {str(e)}", exc_info=True)
+    except (OSError, RuntimeError, ValueError) as e:
+        logger.exception(f"Unexpected error: {e!s}")
         return 1
     finally:
         door_controller.cleanup()

@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 class APIClient:
     """Client for ARIA API."""
     
-    def __init__(self, base_url: str = None, timeout: int = None):
+    def __init__(self, base_url: str | None = None, timeout: int | None = None):
         self.base_url = base_url or ClientConfig.API_BASE_URL
         self.timeout = timeout or ClientConfig.API_TIMEOUT
         self.session = requests.Session()
@@ -33,7 +33,7 @@ class APIClient:
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
-            logger.error(f"GET request failed for {url}: {str(e)}")
+            logger.error(f"GET request failed for {url}: {e!s}")
             return None
     
     def _post(self, endpoint: str, data: dict) -> bool:
@@ -44,7 +44,7 @@ class APIClient:
             response.raise_for_status()
             return True
         except requests.exceptions.RequestException as e:
-            logger.error(f"POST request failed for {url}: {str(e)}")
+            logger.error(f"POST request failed for {url}: {e!s}")
             return False
     
     def get_rooms(self) -> list[dict]:
@@ -65,13 +65,12 @@ class APIClient:
             response.raise_for_status()
             
             with open(save_path, 'wb') as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    f.write(chunk)
-            
+                f.writelines(response.iter_content(chunk_size=8192))
+
             logger.info(f"Face database downloaded to {save_path}")
             return True
         except requests.exceptions.RequestException as e:
-            logger.error(f"Failed to download face database: {str(e)}")
+            logger.error(f"Failed to download face database: {e!s}")
             return False
     
     def get_face_embeddings(self, save_path: str) -> bool:
@@ -82,17 +81,16 @@ class APIClient:
             response.raise_for_status()
             
             with open(save_path, 'wb') as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    f.write(chunk)
-            
+                f.writelines(response.iter_content(chunk_size=8192))
+
             logger.info(f"Face embeddings downloaded to {save_path}")
             return True
         except requests.exceptions.RequestException as e:
-            logger.error(f"Failed to download face embeddings: {str(e)}")
+            logger.error(f"Failed to download face embeddings: {e!s}")
             return False
-    
-    def log_access(self, room_id: int, stud_id: str = None, staff_id: str = None,
-                   status: int = 1, timestamp: str = None) -> bool:
+
+    def log_access(self, room_id: int, stud_id: str | None = None, staff_id: str | None = None,
+                   status: int = 1, timestamp: str | None = None) -> bool:
         """
         Log room access.
         

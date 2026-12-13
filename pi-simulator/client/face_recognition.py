@@ -30,7 +30,7 @@ class FaceRecognizer:
         self.normalizer = None
         self.loaded = False
     
-    def load_model(self, faces_db_path: Path = None, embeddings_path: Path = None) -> bool:
+    def load_model(self, faces_db_path: Path | None = None, embeddings_path: Path | None = None) -> bool:
         """
         Load face recognition model.
         
@@ -67,8 +67,8 @@ class FaceRecognizer:
             logger.info("Face recognition model loaded successfully")
             return True
             
-        except Exception as e:
-            logger.error(f"Error loading face recognition model: {str(e)}")
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as e:
+            logger.error(f"Error loading face recognition model: {e!s}")
             return False
     
     def get_face(self, image: np.ndarray) -> tuple[np.ndarray | None, int, int, int, int]:
@@ -93,7 +93,7 @@ class FaceRecognizer:
         
         return face, x1, x2, y1, y2
     
-    def recognize_face(self, face_image: np.ndarray, expected_identity: str = None) -> tuple[str | None, float]:
+    def recognize_face(self, face_image: np.ndarray, expected_identity: str | None = None) -> tuple[str | None, float]:
         """
         Recognize a face from an image.
         
@@ -146,7 +146,7 @@ class FaceRecognizer:
                 logger.debug(f"Confidence too low: {class_probability:.2f} < {ClientConfig.FACE_CONFIDENCE_THRESHOLD}")
                 return None, float(class_probability)
                 
-        except Exception as e:
-            logger.error(f"Error recognizing face: {str(e)}")
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as e:
+            logger.error(f"Error recognizing face: {e!s}")
             return None, 0.0
 

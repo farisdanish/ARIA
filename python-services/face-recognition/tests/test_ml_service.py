@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import base64
-import pytest
 import importlib.util
 from pathlib import Path
+
+import pytest
 
 SERVICE_APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 _SPEC = importlib.util.spec_from_file_location("face_recognition_app", SERVICE_APP_PATH)

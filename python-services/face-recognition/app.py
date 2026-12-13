@@ -226,7 +226,7 @@ class FaceRecognitionEngine:
             self.load_trained_model(force_reload=True)
             return {
                 "status": "trained",
-                "train_samples": int(len(train_x)),
+                "train_samples": len(train_x),
                 "faces_db_file": str(self.faces_db_file),
             }
 
@@ -240,7 +240,7 @@ def _decode_base64_image(raw_image: str) -> bytes:
         payload = payload.split(",", 1)[1]
     try:
         decoded = base64.b64decode(payload, validate=True)
-    except Exception as exc:
+    except (ValueError, TypeError) as exc:
         raise ValueError(f"invalid base64 image payload: {exc}") from exc
     if not decoded:
         raise ValueError("decoded image payload is empty")
@@ -285,7 +285,7 @@ def create_ml_app(engine: FaceRecognitionEngine | None = None) -> Flask:
             return jsonify(result), 200
         except ValueError as exc:
             return jsonify({"error": "validation_error", "message": str(exc)}), 400
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError, KeyError, TypeError) as exc:
             return jsonify({"error": "ml_error", "message": str(exc)}), 503
 
     @app.post("/ml/embed")
@@ -298,7 +298,7 @@ def create_ml_app(engine: FaceRecognitionEngine | None = None) -> Flask:
             return jsonify({"embedding": embedding}), 200
         except ValueError as exc:
             return jsonify({"error": "validation_error", "message": str(exc)}), 400
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError, KeyError, TypeError) as exc:
             return jsonify({"error": "ml_unavailable", "message": str(exc)}), 503
 
     @app.post("/ml/verify-embedding")
@@ -313,7 +313,7 @@ def create_ml_app(engine: FaceRecognitionEngine | None = None) -> Flask:
             return jsonify(result), 200
         except ValueError as exc:
             return jsonify({"error": "validation_error", "message": str(exc)}), 400
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError, KeyError, TypeError) as exc:
             return jsonify({"error": "ml_error", "message": str(exc)}), 503
 
     @app.post("/ml/train")
@@ -325,7 +325,7 @@ def create_ml_app(engine: FaceRecognitionEngine | None = None) -> Flask:
             return jsonify({"error": "not_found", "message": str(exc)}), 404
         except ValueError as exc:
             return jsonify({"error": "validation_error", "message": str(exc)}), 400
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError, KeyError, TypeError) as exc:
             return jsonify({"error": "ml_error", "message": str(exc)}), 503
 
     return app
