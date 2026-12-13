@@ -136,14 +136,14 @@ pub async fn check_upcoming_bookings_once(state: &AppState) -> Result<usize, App
     Ok(notified)
 }
 
-/// Transition elapsed `Ongoing` room and event bookings to `Completed` once `End < now_myt()`.
+/// Transition elapsed `Upcoming` and `Ongoing` room and event bookings to `Completed` once `End < now_myt()`.
 pub async fn complete_elapsed_bookings_once(state: &AppState) -> Result<u64, AppError> {
     let now = now_myt();
     let rb = sqlx::query(
         r#"
         UPDATE roombookings
         SET "RBookStatus" = 'Completed'::booking_status
-        WHERE "RBookStatus" = 'Ongoing'::booking_status
+        WHERE "RBookStatus" IN ('Upcoming'::booking_status, 'Ongoing'::booking_status)
           AND "End" < $1
         "#,
     )
@@ -155,7 +155,7 @@ pub async fn complete_elapsed_bookings_once(state: &AppState) -> Result<u64, App
         r#"
         UPDATE eventbookings
         SET "EbookStatus" = 'Completed'::booking_status
-        WHERE "EbookStatus" = 'Ongoing'::booking_status
+        WHERE "EbookStatus" IN ('Upcoming'::booking_status, 'Ongoing'::booking_status)
           AND "End" < $1
         "#,
     )

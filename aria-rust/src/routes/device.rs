@@ -461,14 +461,10 @@ pub async fn get_door_status(
     Path(room_id): Path<i32>,
 ) -> Result<Json<DoorStatusResponse>, AppError> {
     device.ensure_room(room_id)?;
-    let mut conn = state
-        .valkey_conn()
-        .await
-        .map_err(|e| AppError::Internal(format!("valkey conn: {e}")))?;
-
-    let raw: Option<String> = redis::cmd("GETDEL")
-        .arg(door_unlock_key(room_id))
-        .query_async(&mut conn)
+    let mut cmd = redis::cmd("GETDEL");
+    cmd.arg(door_unlock_key(room_id));
+    let raw: Option<String> = state
+        .valkey_cmd(&cmd)
         .await
         .map_err(|e| AppError::Internal(format!("valkey getdel door unlock pulse: {e}")))?;
 

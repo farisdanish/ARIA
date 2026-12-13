@@ -27,14 +27,11 @@ pub async fn ready(State(state): State<AppState>) -> impl IntoResponse {
         .await
         .is_ok();
 
-    let valkey_ok = match state.valkey.get_multiplexed_async_connection().await {
-        Ok(mut conn) => redis::cmd("PING")
-            .query_async::<String>(&mut conn)
-            .await
-            .map(|pong| pong == "PONG")
-            .unwrap_or(false),
-        Err(_) => false,
-    };
+    let valkey_ok = state
+        .valkey_cmd::<String>(&redis::cmd("PING"))
+        .await
+        .map(|pong| pong == "PONG")
+        .unwrap_or(false);
 
     let (code, overall) = if pg_ok && valkey_ok {
         (StatusCode::OK, "ready")

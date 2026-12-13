@@ -74,32 +74,28 @@ pub async fn enforce_rate_limit(
     let (bucket, limit, window_secs) = route_bucket(path);
     let key = format!("aria:rl:{bucket}:{ip}");
 
-    if let Ok(mut conn) = state.valkey_conn().await {
-        let count: redis::RedisResult<u64> =
-            redis::cmd("INCR").arg(&key).query_async(&mut conn).await;
-        if let Ok(current) = count {
-            if current == 1 {
-                let _: redis::RedisResult<i64> = redis::cmd("EXPIRE")
-                    .arg(&key)
-                    .arg(window_secs)
-                    .query_async(&mut conn)
-                    .await;
-            }
-            if current > limit {
-                let mut resp = (
-                    StatusCode::TOO_MANY_REQUESTS,
-                    Json(json!({
-                        "error": "rate_limit_exceeded",
-                        "message": "Too many requests; please try again later."
-                    })),
-                )
-                    .into_response();
-                if let Ok(val) = HeaderValue::from_str(&window_secs.to_string()) {
-                    resp.headers_mut().insert(header::RETRY_AFTER, val);
-                }
-                return resp;
-            }
+    // Atomic INCR + EXPIRE (also heals any key missing a TTL) via single Lua EVAL.
+    let mut cmd = redis::cmd("EVAL");
+    cmd.arg("local c = redis.call('INCR', KEYS[1]); if c == 1 or redis.call('TTL', KEYS[1]) == -1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return c")
+        .arg(1)
+        .arg(&key)
+        .arg(window_secs);
+
+    if let Ok(current) = state.valkey_cmd::<u64>(&cmd).await
+        && current > limit
+    {
+        let mut resp = (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({
+                "error": "rate_limit_exceeded",
+                "message": "Too many requests; please try again later."
+            })),
+        )
+            .into_response();
+        if let Ok(val) = HeaderValue::from_str(&window_secs.to_string()) {
+            resp.headers_mut().insert(header::RETRY_AFTER, val);
         }
+        return resp;
     }
 
     next.run(req).await

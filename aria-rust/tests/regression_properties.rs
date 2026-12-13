@@ -7,8 +7,9 @@ use aria_rust::{
     domain::{
         auth::{AccountStatus, AuthenticatedUser, UserRole},
         booking::{
-            format_myt_iso, parse_calendar_datetime_myt, resolve_booking_owner,
-            validate_booking_duration,
+            MAX_EVENT_BOOKING_HOURS, format_myt_iso, parse_calendar_datetime_myt,
+            resolve_booking_owner, validate_booking_duration, validate_event_booking_duration,
+            validate_single_booking_owner,
         },
     },
     jobs::scheduler::sanitize_and_delete_face_files,
@@ -298,4 +299,41 @@ fn prop_css_invariants_preserve_link_specificity_and_calendar_contrast() {
     );
     assert!(css.contains("--fc-event-text-color: currentColor;"));
     assert!(css.contains("color: inherit;"));
+}
+
+/// Property: `validate_single_booking_owner` enforces strict XOR (`stud_id` XOR `staff_id`).
+#[test]
+fn prop_booking_owner_enforces_strict_xor() {
+    let mut r = rng(0x0A0E_0008);
+    assert!(validate_single_booking_owner(None, None).is_err());
+
+    for _ in 0..200 {
+        let s = rand_ascii(&mut r, 3, 12);
+        let t = rand_ascii(&mut r, 3, 12);
+        assert!(validate_single_booking_owner(Some(&s), None).is_ok());
+        assert!(validate_single_booking_owner(None, Some(&t)).is_ok());
+        assert!(validate_single_booking_owner(Some(&s), Some(&t)).is_err());
+    }
+}
+
+/// Property: `validate_event_booking_duration` accepts iff `0 < (end - start) <= MAX_EVENT_BOOKING_HOURS`.
+#[test]
+fn prop_event_booking_duration_is_bounded() {
+    let mut r = rng(0xE7E7_0009);
+    let base = NaiveDate::from_ymd_opt(2026, 12, 13)
+        .unwrap()
+        .and_hms_opt(8, 0, 0)
+        .unwrap();
+    let max_secs = MAX_EVENT_BOOKING_HOURS * 3600;
+
+    for _ in 0..300 {
+        let delta_secs = r.random_range(-3_600_i64..=(max_secs * 2));
+        let end = base + TimeDelta::seconds(delta_secs);
+        let expected_ok = delta_secs > 0 && delta_secs <= max_secs;
+        assert_eq!(
+            validate_event_booking_duration(base, end).is_ok(),
+            expected_ok,
+            "delta_secs={delta_secs}"
+        );
+    }
 }

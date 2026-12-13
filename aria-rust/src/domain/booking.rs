@@ -96,6 +96,8 @@ pub struct EventBooking {
     pub checkin_method: String,
 }
 
+pub const MAX_EVENT_BOOKING_HOURS: i64 = 24 * 7;
+
 /// Validate room booking duration (`End > Start` and `<= 2 hours`).
 pub fn validate_booking_duration(start: NaiveDateTime, end: NaiveDateTime) -> Result<(), AppError> {
     if end <= start {
@@ -110,6 +112,38 @@ pub fn validate_booking_duration(start: NaiveDateTime, end: NaiveDateTime) -> Re
     }
 
     Ok(())
+}
+
+/// Validate event booking duration (`End > Start` and `<= 7 days`).
+pub fn validate_event_booking_duration(
+    start: NaiveDateTime,
+    end: NaiveDateTime,
+) -> Result<(), AppError> {
+    if end <= start {
+        return Err(AppError::Validation("Booking time invalid".to_string()));
+    }
+    if (end - start).num_seconds() > MAX_EVENT_BOOKING_HOURS * 3600 {
+        return Err(AppError::Validation(format!(
+            "Event booking time must be {MAX_EVENT_BOOKING_HOURS} hours or less"
+        )));
+    }
+    Ok(())
+}
+
+/// Enforce XOR ownership: exactly one of `stud_id` or `staff_id` must be set.
+pub fn validate_single_booking_owner(
+    stud_id: Option<&str>,
+    staff_id: Option<&str>,
+) -> Result<(), AppError> {
+    match (stud_id.is_some(), staff_id.is_some()) {
+        (true, false) | (false, true) => Ok(()),
+        (false, false) => Err(AppError::Validation(
+            "Either stud_id or staff_id must be provided".to_string(),
+        )),
+        (true, true) => Err(AppError::Validation(
+            "Booking cannot specify both stud_id and staff_id".to_string(),
+        )),
+    }
 }
 
 /// Resolve `(stud_id, staff_id)` from the authenticated actor.
@@ -174,6 +208,25 @@ async fn lock_rooms_in_order(
     Ok(())
 }
 
+async fn ensure_room_bookable(
+    tx: &mut Transaction<'_, Postgres>,
+    room_id: i32,
+) -> Result<(), AppError> {
+    let status: Option<String> =
+        sqlx::query_scalar(r#"SELECT "RoomStatus"::text FROM roomlist WHERE "RoomID" = $1"#)
+            .bind(room_id)
+            .fetch_optional(&mut **tx)
+            .await?;
+
+    match status.as_deref() {
+        None => Err(AppError::NotFound(format!("Room {room_id} not found"))),
+        Some("Maintenance") => Err(AppError::Conflict(format!(
+            "Room {room_id} is currently under maintenance"
+        ))),
+        Some(_) => Ok(()),
+    }
+}
+
 async fn check_room_conflicts(
     tx: &mut Transaction<'_, Postgres>,
     room_id: i32,
@@ -187,8 +240,8 @@ async fn check_room_conflicts(
         SELECT "RBookID"
         FROM roombookings
         WHERE "RoomID" = $1
-          AND "Start" <= $2
-          AND "End" >= $3
+          AND "Start" < $2
+          AND "End" > $3
           AND "RBookStatus" IN ('Upcoming'::booking_status, 'Ongoing'::booking_status)
           AND ($4::int IS NULL OR "RBookID" != $4)
         LIMIT 1
@@ -212,8 +265,8 @@ async fn check_room_conflicts(
         SELECT "EBookID"
         FROM eventbookings
         WHERE "RoomID" = $1
-          AND "Start" <= $2
-          AND "End" >= $3
+          AND "Start" < $2
+          AND "End" > $3
           AND "EbookStatus" IN ('Upcoming'::booking_status, 'Ongoing'::booking_status)
           AND ($4::int IS NULL OR "EBookID" != $4)
         LIMIT 1
@@ -240,12 +293,7 @@ pub async fn create_room_booking(
     input: CreateRoomBookingInput,
 ) -> Result<RoomBooking, AppError> {
     validate_booking_duration(input.start, input.end)?;
-
-    if input.stud_id.is_none() && input.staff_id.is_none() {
-        return Err(AppError::Validation(
-            "Either stud_id or staff_id must be provided".to_string(),
-        ));
-    }
+    validate_single_booking_owner(input.stud_id.as_deref(), input.staff_id.as_deref())?;
     if input.purpose.trim().is_empty() {
         return Err(AppError::Validation("Purpose is required".to_string()));
     }
@@ -254,6 +302,7 @@ pub async fn create_room_booking(
     let mut tx = pool.begin().await?;
 
     lock_rooms_in_order(&mut tx, input.room_id, input.room_id).await?;
+    ensure_room_bookable(&mut tx, input.room_id).await?;
     check_room_conflicts(&mut tx, input.room_id, input.start, input.end, None, None).await?;
 
     let booking = sqlx::query_as::<_, RoomBooking>(
@@ -281,14 +330,8 @@ pub async fn create_event_booking(
     pool: &PgPool,
     input: CreateEventBookingInput,
 ) -> Result<EventBooking, AppError> {
-    if input.end <= input.start {
-        return Err(AppError::Validation("Booking time invalid".to_string()));
-    }
-    if input.stud_id.is_none() && input.staff_id.is_none() {
-        return Err(AppError::Validation(
-            "Either stud_id or staff_id must be provided".to_string(),
-        ));
-    }
+    validate_event_booking_duration(input.start, input.end)?;
+    validate_single_booking_owner(input.stud_id.as_deref(), input.staff_id.as_deref())?;
     if input.purpose.trim().is_empty() {
         return Err(AppError::Validation("Purpose is required".to_string()));
     }
@@ -297,6 +340,7 @@ pub async fn create_event_booking(
     let mut tx = pool.begin().await?;
 
     lock_rooms_in_order(&mut tx, input.room_id, input.room_id).await?;
+    ensure_room_bookable(&mut tx, input.room_id).await?;
     check_room_conflicts(&mut tx, input.room_id, input.start, input.end, None, None).await?;
 
     let booking = sqlx::query_as::<_, EventBooking>(

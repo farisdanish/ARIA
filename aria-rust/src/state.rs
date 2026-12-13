@@ -75,4 +75,20 @@ impl AppState {
     pub async fn reset_valkey_conn(&self) {
         *self.valkey_conn.write().await = None;
     }
+
+    /// Execute a Valkey command on the shared multiplexed connection, reconnecting once if the cached handle broke.
+    pub async fn valkey_cmd<T: redis::FromRedisValue>(
+        &self,
+        cmd: &redis::Cmd,
+    ) -> Result<T, redis::RedisError> {
+        let mut conn = self.valkey_conn().await?;
+        match cmd.query_async(&mut conn).await {
+            Ok(val) => Ok(val),
+            Err(_) => {
+                self.reset_valkey_conn().await;
+                let mut fresh = self.valkey_conn().await?;
+                cmd.query_async(&mut fresh).await
+            }
+        }
+    }
 }
