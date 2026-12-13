@@ -3,10 +3,6 @@ module.exports = {
   content: [
     "./aria-rust/templates/**/*.html",
     "./aria-rust/static/**/*.js",
-    "./aria-app/website/templates/**/*.html",
-    "./aria-app/website/static/**/*.js",
-    "./website/templates/**/*.html",
-    "./website/static/**/*.js",
   ],
   theme: {
     extend: {

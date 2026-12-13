@@ -10,7 +10,6 @@ use tower::ServiceExt;
 
 fn test_app_without_flask() -> axum::Router {
     let cfg = AppConfig {
-        flask_upstream_url: None,
         cookie_secure: true,
         metrics_token: Some("metrics-secret".to_string()),
         ..AppConfig::default()

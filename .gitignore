@@ -1,7 +1,5 @@
 # Byte-compiled / optimized / DLL files
 __pycache__/
-aria-app/__pycache__/
-aria-app/**/*.pyc
 *.py[cod]
 *$py.class
 
@@ -10,71 +8,51 @@ aria-app/**/*.pyc
 
 # Distribution / packaging
 .Python
-aria-app/build/
-aria-app/dist/
-aria-app/lib/
-aria-app/lib64/
-aria-app/*.egg-info/
-aria-app/bin/
-bin/
+/bin/
 tailwindcss
 
 # Environments
 .env
-.flaskenv
 .venv/
 venv/
 env/
-aria-app/env/
-aria-app/venv/
 ENV/
 
 # Unit test / coverage reports
-aria-app/htmlcov/
-aria-app/.tox/
-aria-app/.coverage
-aria-app/.pytest_cache/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
 
 # IDEs
 .vscode/
 .idea/
-aria-app/.vscode/
 *.swp
 *.swo
 *~
 .DS_Store
 
-# Project specific
-aria-app/fyp_umsliblrbs
-aria-app/ngrok*
-qr_checkin_route_and_migration.py
-
-# Runtime application data
-aria-app/instance/*
-!aria-app/instance/.gitkeep
-
-# Legacy static uploads
-aria-app/website/static/uploads/*
-!aria-app/website/static/uploads/.gitkeep
-
-# Legacy tracked static biometric artifacts
-aria-app/website/static/MalaysianFacesDB/*
-!aria-app/website/static/MalaysianFacesDB/.gitkeep
-aria-app/website/static/registered-faces-db*.npz
+# Runtime biometric & application data
+aria-rust/data/*
+!aria-rust/data/.gitkeep
+aria-rust/static/uploads/*
+!aria-rust/static/uploads/.gitkeep
+aria-rust/static/MalaysianFacesDB/*
+!aria-rust/static/MalaysianFacesDB/.gitkeep
 
 # Simulator Specific
 pi-simulator/test_images/*
 !pi-simulator/test_images/.gitkeep
+pi-simulator/client/*.log
+pi-simulator/client/*.npz
 
 # Logs
 *.log
-aria-app/**/*.log
-aria-app/client/*.log
 
 # Machine Learning models
 *.h5
 *.pkl
-aria-app/client/*.npz
+*.npz
 RaspPiScript/*.npz
 
 # Local agent tools & notes

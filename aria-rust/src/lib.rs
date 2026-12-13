@@ -278,7 +278,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/checkin/qr", get(routes::web::checkin_qr_page))
         .route("/api/ui/pulse", get(routes::web::ui_pulse))
         .nest_service("/static", ServeDir::new(static_dir))
-        .fallback(routes::frontend::proxy_fallback)
+        .fallback(|| async { error::AppError::NotFound("route not found".to_string()) })
         .layer(axum_mw::from_fn_with_state(
             state.clone(),
             middleware::rate_limit::enforce_rate_limit,

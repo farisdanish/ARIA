@@ -15,7 +15,7 @@ RestartSec=5
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ReadWritePaths=/home/aria/ARIA/aria-app/instance /home/aria/ARIA/aria-rust/static/MalaysianFacesDB
+ReadWritePaths=-/home/aria/ARIA/aria-app/instance /home/aria/ARIA/aria-rust/data /home/aria/ARIA/aria-rust/static/MalaysianFacesDB
 
 [Install]
 WantedBy=multi-user.target

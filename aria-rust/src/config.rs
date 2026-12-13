@@ -32,7 +32,6 @@ pub struct AppConfig {
     pub smtp_user: Option<String>,
     pub smtp_pass: Option<String>,
     pub smtp_from: String,
-    pub flask_upstream_url: Option<String>,
     pub static_dir: String,
     pub templates_dir: String,
     pub skip_background_workers: bool,
@@ -55,16 +54,14 @@ impl Default for AppConfig {
             ml_service_url: "http://127.0.0.1:8002".to_string(),
             ml_internal_token: String::new(),
             ml_timeout_ms: 5_000,
-            faces_db_path: "../aria-app/website/static/MalaysianFacesDB".to_string(),
-            faces_db_file: "../aria-app/instance/registered-faces-db.npz".to_string(),
-            faces_embeds_file: "../aria-app/instance/registered-faces-db-embeddings.npz"
-                .to_string(),
+            faces_db_path: "./static/MalaysianFacesDB".to_string(),
+            faces_db_file: "./data/registered-faces-db.npz".to_string(),
+            faces_embeds_file: "./data/registered-faces-db-embeddings.npz".to_string(),
             smtp_host: None,
             smtp_port: 587,
             smtp_user: None,
             smtp_pass: None,
             smtp_from: "noreply@aria.local".to_string(),
-            flask_upstream_url: None,
             static_dir: "./static".to_string(),
             templates_dir: "./templates".to_string(),
             skip_background_workers: false,
@@ -111,13 +108,12 @@ impl AppConfig {
             .parse::<u64>()
             .map_err(|e| format!("Invalid ML_TIMEOUT_MS: {e}"))?;
 
-        let faces_db_path = env::var("FACES_DB_PATH")
-            .unwrap_or_else(|_| "../aria-app/website/static/MalaysianFacesDB".to_string());
+        let faces_db_path =
+            env::var("FACES_DB_PATH").unwrap_or_else(|_| "./static/MalaysianFacesDB".to_string());
         let faces_db_file = env::var("FACES_DB_FILE")
-            .unwrap_or_else(|_| "../aria-app/instance/registered-faces-db.npz".to_string());
-        let faces_embeds_file = env::var("FACES_EMBEDS_FILE").unwrap_or_else(|_| {
-            "../aria-app/instance/registered-faces-db-embeddings.npz".to_string()
-        });
+            .unwrap_or_else(|_| "./data/registered-faces-db.npz".to_string());
+        let faces_embeds_file = env::var("FACES_EMBEDS_FILE")
+            .unwrap_or_else(|_| "./data/registered-faces-db-embeddings.npz".to_string());
 
         let smtp_host = non_empty_env("SMTP_HOST");
         let smtp_port = env::var("SMTP_PORT")
@@ -128,7 +124,6 @@ impl AppConfig {
         let smtp_pass = non_empty_env("SMTP_PASS");
         let smtp_from = env::var("SMTP_FROM").unwrap_or_else(|_| "noreply@aria.local".to_string());
 
-        let flask_upstream_url = non_empty_env("FLASK_UPSTREAM_URL");
         let static_dir = env::var("STATIC_DIR").unwrap_or_else(|_| "./static".to_string());
         let templates_dir = env::var("TEMPLATES_DIR").unwrap_or_else(|_| "./templates".to_string());
         let skip_background_workers = env::var("SKIP_BACKGROUND_WORKERS")
@@ -162,7 +157,6 @@ impl AppConfig {
             smtp_user,
             smtp_pass,
             smtp_from,
-            flask_upstream_url,
             static_dir,
             templates_dir,
             skip_background_workers,

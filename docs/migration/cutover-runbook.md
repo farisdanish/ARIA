@@ -148,8 +148,29 @@ Add the following job to `/etc/prometheus/prometheus.yml` (store `METRICS_TOKEN`
 
 ---
 
-## 6. Post-Burn-In Flask Retirement
+## 6. Post-Burn-In Flask Retirement (Production VM Cleanup)
 
-Only after 14 days of stable operation (zero unhandled `5xx` spikes, zero double-bookings, 100% Pi check-in success):
-1. Remove `/etc/systemd/system/aria.service` and reload systemd.
-2. Archive/remove `aria-app/` Flask web code while retaining `aria-rust/`, `python-services/face-recognition/`, and `RaspPiScript/`.
+Once the Rust-only commit is deployed to `ogumucodes-prod` (which runs `/usr/local/bin/aria-migrate` and stops/disables `aria.service`), complete the one-time VM cleanup:
+
+```bash
+# 1. Move runtime face-recognition .npz files from legacy aria-app/instance to aria-rust/data
+sudo mkdir -p /home/aria/ARIA/aria-rust/data
+sudo cp -a /home/aria/ARIA/aria-app/instance/*.npz /home/aria/ARIA/aria-rust/data/ 2>/dev/null || true
+sudo chown -R aria:aria /home/aria/ARIA/aria-rust/data
+
+# 2. Update /etc/aria/aria-face-ml.env (and /etc/aria/.env if set) to point at /home/aria/ARIA/aria-rust/data/*.npz
+#    FACE_DB_PATH=/home/aria/ARIA/aria-rust/data/registered-faces-db.npz
+#    FACE_EMBEDDINGS_PATH=/home/aria/ARIA/aria-rust/data/registered-faces-db-embeddings.npz
+sudo systemctl restart aria-face-ml aria-rust
+
+# 3. Remove legacy Flask systemd unit and untracked legacy venv/instance directory
+sudo systemctl stop aria || true
+sudo systemctl disable aria || true
+sudo rm -f /etc/systemd/system/aria.service
+sudo systemctl daemon-reload
+sudo rm -rf /home/aria/ARIA/aria-app
+
+# 4. Verify production health
+aria-health
+curl -sf https://aria.farisantoni.com/health/ready
+```

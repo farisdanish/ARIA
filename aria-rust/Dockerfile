@@ -8,9 +8,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY Cargo.toml Cargo.lock ./
+COPY migrations ./migrations
 COPY src ./src
 
-RUN cargo build --release --locked
+RUN cargo build --release --locked --bin aria-rust --bin migrate
 
 FROM debian:bookworm-slim AS runtime
 
@@ -22,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 COPY --from=builder /build/target/release/aria-rust /usr/local/bin/aria-rust
+COPY --from=builder /build/target/release/migrate /usr/local/bin/aria-migrate
 COPY templates ./templates
 COPY static ./static
 

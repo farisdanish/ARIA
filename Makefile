@@ -1,18 +1,20 @@
 SHELL := /bin/bash
-PYTHON := cd aria-app && ./venv/bin/python
 
-.PHONY: check test test-e2e lint security
+.PHONY: check lint test test-e2e migrate css
 
-check: lint security test
+check: lint test
 
 lint:
-	cd aria-app && ./venv/bin/ruff check .
-
-security:
-	cd aria-app && ./venv/bin/bandit -r website/ client/ -ll
+	cd aria-rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings
 
 test:
-	cd aria-app && FLASK_SKIP_BACKGROUND_THREADS=1 ./venv/bin/pytest tests/ --ignore=tests/e2e -m "not e2e" -v
+	cd aria-rust && cargo test --locked -- --test-threads=1
+
+migrate:
+	cd aria-rust && cargo run --locked --bin migrate
+
+css:
+	./bin/tailwindcss -c tailwind.config.js -i aria-rust/static/css/src/tailwind-input.css -o aria-rust/static/css/tailwind.css --minify
 
 test-e2e:
-	cd aria-app && TESTING=true FLASK_SKIP_BACKGROUND_THREADS=1 ./venv/bin/pytest tests/e2e/ -v
+	pytest tests/e2e/ -v

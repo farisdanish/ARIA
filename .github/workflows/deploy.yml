@@ -23,10 +23,8 @@ jobs:
             cd /home/aria/ARIA
             git fetch origin master
             git reset --hard origin/master
-            source aria-app/venv/bin/activate
-            pip install -r aria-app/requirements.txt --quiet
-            
-            # Load production environment variables for CLI commands
+
+            # Load production environment variables for SQLx migrations
             set -a
             if [ -r /etc/aria/.env ]; then
               . /etc/aria/.env
@@ -34,44 +32,27 @@ jobs:
               eval "$(sudo grep -v '^#' /etc/aria/.env | sed -E 's/^([^=]+)=(.*)$/export \1="\2"/')"
             fi
             set +a
-            
-            # Auto-stamp baseline migration if unversioned tables exist
-            cd /home/aria/ARIA/aria-app
-            FLASK_SKIP_BACKGROUND_THREADS=1 AUTO_CREATE_DB=false python3 -c "
-            from website.app import create_app
-            from website.models.base import db
-            from sqlalchemy import inspect
-            from flask_migrate import stamp
-            app = create_app()
-            with app.app_context():
-                inspector = inspect(db.engine)
-                tables = inspector.get_table_names()
-                if 'student' in tables and 'alembic_version' not in tables:
-                    print('Existing unversioned database detected. Auto-stamping to head...')
-                    stamp(directory='migrations', revision='head')
-            "
-            FLASK_SKIP_BACKGROUND_THREADS=1 AUTO_CREATE_DB=false flask db upgrade
-            
-            # Sync systemd units and restart services
-            sudo cp /home/aria/ARIA/aria-app/aria.service /etc/systemd/system/aria.service
-            if [ -f /home/aria/ARIA/deploy/systemd/aria-rust.service ]; then
-              sudo cp /home/aria/ARIA/deploy/systemd/aria-rust.service /etc/systemd/system/aria-rust.service
-            fi
-            if [ -f /home/aria/ARIA/deploy/systemd/aria-face-ml.service ]; then
-              sudo cp /home/aria/ARIA/deploy/systemd/aria-face-ml.service /etc/systemd/system/aria-face-ml.service
-            fi
+
+            # Build and install Rust server + SQLx migration binaries
             export PATH="$HOME/.cargo/bin:$PATH"
-            if [ -d /home/aria/ARIA/aria-rust ] && command -v cargo >/dev/null 2>&1; then
-              (cd /home/aria/ARIA/aria-rust && cargo build --release --locked)
-              sudo install -m 0755 /home/aria/ARIA/aria-rust/target/release/aria-rust /usr/local/bin/aria-rust
-            fi
+            cd /home/aria/ARIA/aria-rust
+            cargo build --release --locked --bin aria-rust --bin migrate
+            sudo install -m 0755 /home/aria/ARIA/aria-rust/target/release/aria-rust /usr/local/bin/aria-rust
+            sudo install -m 0755 /home/aria/ARIA/aria-rust/target/release/migrate /usr/local/bin/aria-migrate
+
+            # Apply idempotent SQLx database migrations
+            /usr/local/bin/aria-migrate
+
+            # Sync systemd units, ensure legacy Flask service is stopped, and restart Rust + ML services
+            sudo cp /home/aria/ARIA/deploy/systemd/aria-rust.service /etc/systemd/system/aria-rust.service
+            sudo cp /home/aria/ARIA/deploy/systemd/aria-face-ml.service /etc/systemd/system/aria-face-ml.service
             sudo systemctl daemon-reload
-            if systemctl is-enabled aria-rust >/dev/null 2>&1; then
+            if systemctl list-unit-files aria.service >/dev/null 2>&1; then
               sudo systemctl stop aria || true
-              sudo systemctl restart aria-rust
-              if systemctl is-enabled aria-face-ml >/dev/null 2>&1; then
-                sudo systemctl restart aria-face-ml
-              fi
-            else
-              sudo systemctl restart aria
+              sudo systemctl disable aria || true
+            fi
+            sudo systemctl enable --now aria-rust
+            sudo systemctl restart aria-rust
+            if systemctl is-enabled aria-face-ml >/dev/null 2>&1; then
+              sudo systemctl restart aria-face-ml
             fi

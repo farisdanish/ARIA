@@ -3,7 +3,6 @@ pub mod admin_api;
 pub mod auth;
 pub mod bookings;
 pub mod device;
-pub mod frontend;
 pub mod health;
 pub mod qr;
 pub mod rooms;
