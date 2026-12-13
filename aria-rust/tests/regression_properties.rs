@@ -489,8 +489,8 @@ async fn prop_demo_api_routes_are_wired_and_reject_missing_cookie() {
     // Production guest_user."Status" may be VARCHAR or guest_user_status ENUM:
     // avoid explicit ::guest_user_status casts so queries work on both schemas.
     for rel in ["src/routes/demo.rs", "src/jobs/scheduler.rs"] {
-        let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(rel))
-            .expect(rel);
+        let src =
+            std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(rel)).expect(rel);
         assert!(
             !src.contains("::guest_user_status"),
             "{rel} must not hardcode ::guest_user_status cast"
